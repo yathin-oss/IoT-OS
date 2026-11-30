@@ -18,7 +18,12 @@ let win: BrowserWindow | null = null;
 
 function isTrustedSender(url: string): boolean {
   if (DEV_URL) return url.startsWith(DEV_URL);
-  return url.startsWith(pathToFileURL(RENDERER_INDEX).toString().replace(/index\.html$/, ''));
+  const trustedPrefix = pathToFileURL(RENDERER_INDEX).toString().replace(/index\.html$/, '');
+  // On Windows, Chromium normalizes file:// URLs to a lowercase drive letter while
+  // Node's pathToFileURL preserves the drive letter's original case, so compare
+  // case-insensitively there to avoid spurious mismatches.
+  if (process.platform === 'win32') return url.toLowerCase().startsWith(trustedPrefix.toLowerCase());
+  return url.startsWith(trustedPrefix);
 }
 
 function createWindow(): BrowserWindow {
