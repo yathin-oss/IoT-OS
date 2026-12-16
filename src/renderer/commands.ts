@@ -1,6 +1,8 @@
 import { call, errorMessage } from './api/client';
 import { useCircuit } from './state/circuit';
 import { useEditor } from './state/editor';
+import { monitoringSummary } from './state/monitor';
+import { setThemePreference, toggleTheme } from './theme';
 import { useProject } from './state/project';
 import { useAi, useApp, useBuild, useDevices, useSerial } from './state/runtime';
 import { useUi } from './state/ui';
@@ -8,7 +10,7 @@ import { useUi } from './state/ui';
 export interface Command {
   id: string;
   title: string;
-  category: 'Project' | 'File' | 'Build' | 'Device' | 'Serial' | 'Libraries' | 'Drivers' | 'Simulator' | 'AI' | 'Docs' | 'View' | 'Help';
+  category: 'Project' | 'File' | 'Build' | 'Device' | 'Serial' | 'Libraries' | 'Drivers' | 'Simulator' | 'AI' | 'Monitor' | 'Docs' | 'View' | 'Help';
   keys?: string;
   /** Requires an open project. */
   needsProject?: boolean;
@@ -45,8 +47,49 @@ export function activeFilePath(): string | undefined {
 export function contextOptions() {
   const path = activeFilePath();
   const file = path ? useEditor.getState().files[path] : undefined;
-  return { exclude: useAi.getState().exclude as never[], ...(path ? { activeFile: path } : {}), ...(file ? { activeContent: file.content } : {}) };
+  const monitoring = monitoringSummary();
+  return { exclude: useAi.getState().exclude as never[], ...(path ? { activeFile: path } : {}), ...(file ? { activeContent: file.content } : {}), ...(monitoring ? { monitoring } : {}) };
 }
+
+/** Copilot actions for infrastructure monitoring; all use the existing chat / edit-proposal flows. */
+export const MONITOR_AI: { id: string; title: string; label: string; busy: string; edit?: boolean; prompt: string }[] = [
+  {
+    id: 'ai.monitor.explain',
+    title: 'Explain Live Telemetry with AI',
+    label: 'Explain telemetry',
+    busy: 'Reading telemetry',
+    prompt: 'Explain the current telemetry in the MONITORING section: what each reading means, which sensor and GPIO (from the circuit pin map) produces it, whether anything is abnormal, and which alerts/actuator responses are active. State clearly whether the data is from real hardware or simulation.',
+  },
+  {
+    id: 'ai.monitor.thresholds',
+    title: 'Suggest Monitoring Thresholds with AI',
+    label: 'Suggest thresholds',
+    busy: 'Analysing thresholds',
+    prompt: 'Suggest warning and critical thresholds (with hysteresis) for each monitored metric in this project, based on the sensors in the circuit, their accuracy, the observed readings in the MONITORING section and typical infrastructure limits (server/electrical rooms, plant rooms). Give the exact SET commands (e.g. SET TEMP_WARN 28) and the thresholds.h values, and explain the trade-offs.',
+  },
+  {
+    id: 'ai.monitor.sensors',
+    title: 'Diagnose Sensor Communication with AI',
+    label: 'Diagnose sensors',
+    busy: 'Diagnosing sensors',
+    prompt: 'Diagnose sensor communication: using the MONITORING section (missing/faulted sensors, stale stream), the serial output, the circuit pin map, the hardware DIAGNOSTICS and the firmware, find why any sensor is missing, faulted or implausible. Check pin assignments (input-only pins, ADC2 with Wi-Fi, strapping pins, logic levels, dividers, power rails) and list concrete checks for the user.',
+  },
+  {
+    id: 'ai.monitor.automation',
+    title: 'Debug Automation Logic with AI',
+    label: 'Debug automation',
+    busy: 'Checking automation',
+    prompt: 'Debug the automation logic: compare the conditions IoT-OS detected, the alerts the firmware raised, the commands sent and the actuator responses confirmed (MONITORING section) with the firmware source. Point out discrepancies, missing hysteresis, inverted relay logic (active-LOW modules) or actuators that never confirm, and propose fixes.',
+  },
+  {
+    id: 'ai.monitor.firmware',
+    title: 'Generate Monitoring Firmware from Circuit',
+    label: 'Monitoring firmware',
+    busy: 'Generating monitoring firmware',
+    edit: true,
+    prompt: 'Generate complete Arduino C++ monitoring firmware for this circuit that works with the IoT-OS Monitor: read every sensor periodically, print one telemetry frame per second as name:value pairs (temp, hum, water, amps, watts, plus actuator states fan/valve/buzzer as 0/1 where those parts exist), print events as "EVT BOOT|CONFIG|ALERT|CLEAR|ACT|FAULT|RESTORED|ACK|NAK ..." lines, implement threshold alerts with hysteresis and the automatic responses in firmware, accept "SET <KEY> <value>", "GET CONFIG" and "MUTE" over serial, and report sensor read failures with EVT FAULT. Use only the generated pin symbols from the config file.',
+  },
+];
 
 export const COMMANDS: Command[] = [
   { id: 'project.new', title: 'Create Project…', category: 'Project', run: () => ui().setDialog({ kind: 'new-project' }) },
@@ -113,6 +156,14 @@ export const COMMANDS: Command[] = [
       if (!path) return ui().toast('info', 'Open a source file first');
       void useAi.getState().run('Explaining', () => call('ai.explain', { subject: `the file ${path}`, options: contextOptions() }));
     } },
+  { id: 'view.toggleTheme', title: 'Toggle Light/Dark Theme', category: 'View', run: toggleTheme },
+  { id: 'view.themeLight', title: 'Theme: Light', category: 'View', run: () => setThemePreference('light') },
+  { id: 'view.themeDark', title: 'Theme: Dark', category: 'View', run: () => setThemePreference('dark') },
+  { id: 'view.themeSystem', title: 'Theme: Follow System', category: 'View', run: () => setThemePreference('system') },
+  { id: 'monitor.open', title: 'Open Infrastructure Monitor', category: 'Monitor', run: () => ui().openTab({ id: 'monitor', kind: 'monitor', title: 'Monitor' }) },
+  ...MONITOR_AI.map(
+    (a): Command => ({ id: a.id, title: a.title, category: 'AI', needsProject: true, run: () => void useAi.getState().run(a.busy, () => (a.edit ? call('ai.editCode', { instruction: a.prompt, options: contextOptions() }) : call('ai.chat', { message: a.prompt, options: contextOptions() }))) }),
+  ),
   { id: 'setup.open', title: 'Environment Setup Check', category: 'Help', run: () => ui().openTab({ id: 'setup', kind: 'setup', title: 'Setup' }) },
   { id: 'settings.open', title: 'Open Settings', category: 'View', keys: 'Mod+,', run: () => ui().openTab({ id: 'settings', kind: 'settings', title: 'Settings' }) },
   { id: 'view.sidebar', title: 'Toggle Side Bar', category: 'View', keys: 'Mod+B', run: () => ui().setLayout({ sidebarOpen: !ui().sidebarOpen }) },

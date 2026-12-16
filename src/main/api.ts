@@ -27,6 +27,7 @@ const contextOptions = z
     exclude: z.array(z.string()).max(20).optional(),
     activeFile: relPath.optional(),
     activeContent: z.string().max(2_000_000).optional(),
+    monitoring: z.string().max(40_000).optional(),
   })
   .optional();
 const ecosystem = z.enum(['arduino', 'micropython-mip']);
@@ -43,6 +44,8 @@ function allowedHosts(): Set<string> {
     'https://console.anthropic.com/',
     'https://platform.openai.com/',
     'https://aistudio.google.com/',
+    'https://wokwi.com/dashboard/ci',
+    'https://docs.wokwi.com/',
   ];
   const hosts = new Set<string>();
   for (const u of urls) {
@@ -103,6 +106,7 @@ export function createApi(s: Services, host: HostCapabilities) {
         serial: z.object({}).passthrough().optional(),
         simulator: z.object({}).passthrough().optional(),
         editor: z.object({}).passthrough().optional(),
+        appearance: z.object({ theme: z.enum(['dark', 'light', 'system']).optional() }).optional(),
       }),
       handle: (a) => {
         const r = s.settings.update(a);
@@ -110,6 +114,11 @@ export function createApi(s: Services, host: HostCapabilities) {
         return r;
       },
     },
+    'settings.setWokwiToken': { args: z.object({ token: z.string().max(500).nullable() }), handle: (a) => s.settings.setWokwiToken(a.token) },
+    'wokwi.status': { args: none, handle: () => s.wokwi.status() },
+    'wokwi.generate': { args: none, handle: () => s.wokwi.generate() },
+    'wokwi.run': { args: z.object({ scenario: z.boolean().optional(), timeoutMs: z.number().int().min(5000).max(600000).optional() }).optional(), handle: (a) => s.wokwi.run(a ?? {}) },
+    'wokwi.stop': { args: none, handle: () => s.wokwi.stop() },
     'settings.setApiKey': { args: z.object({ provider: z.enum(AI_PROVIDER_IDS), key: z.string().max(500).nullable() }), handle: (a) => s.settings.setApiKey(a.provider, a.key) },
 
     'project.list': { args: none, handle: () => s.projects.list() },

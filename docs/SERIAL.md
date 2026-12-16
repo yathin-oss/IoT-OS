@@ -16,4 +16,4 @@ Each line is parsed independently (`core/serial/telemetry.ts`):
 2. **Positional numbers** separated by comma, tab, semicolon or spaces: `25.4,61.2,723` → series `value1…valueN`
 3. **Header line** of identifiers separated by comma/tab/semicolon (`temperature,humidity,soil`) names the following positional rows.
 
-Lines without numbers (log messages) are ignored. The plotter keeps 2 000 samples, shows a selectable window (100–2 000), auto or fixed scale, per-series toggles, pause and clear.
+Lines without numbers (log messages) are ignored, and so are IoT-OS monitoring events (`EVT …`, see [MONITORING.md](MONITORING.md)), which never contain `name:number` pairs. The same stream feeds the Infrastructure Monitor when it is the active source (badge **REAL HARDWARE**). The plotter keeps 2 000 samples, shows a selectable window (100–2 000), auto or fixed scale, per-series toggles, pause and clear.

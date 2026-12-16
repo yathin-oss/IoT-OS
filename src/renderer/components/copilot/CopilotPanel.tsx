@@ -24,6 +24,7 @@ const SECTION_LABELS: Record<ContextSectionId, string> = {
   build: 'Build output',
   serial: 'Serial',
   simulator: 'Simulator',
+  monitoring: 'Monitoring',
 };
 
 function Turn({ t }: { t: ChatTurn }) {

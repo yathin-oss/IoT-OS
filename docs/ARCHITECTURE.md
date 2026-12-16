@@ -3,8 +3,8 @@
 ```
 ┌──────────────────────────── Renderer (React, sandboxed) ────────────────────────────┐
 │ Shell: title bar · activity bar · side bar · editor tabs · bottom panels · status bar │
-│ Views: Explorer · Search · Projects · Simulator · Devices · Libraries · Drivers ·     │
-│        Settings · Copilot · Problems · Build · Terminal · Serial · Plotter · Output   │
+│ Views: Explorer · Search · Projects · Simulator · Monitor · Devices · Libraries ·     │
+│        Drivers · Settings · Copilot · Problems · Build · Terminal · Serial · Plotter  │
 │ State: zustand stores per domain (ui, project, editor, circuit, devices, build,       │
 │        serial, ai, app)                                                               │
 │ Simulator worker: core/sim (AVR8js + circuit solver) off the UI thread                │
@@ -17,6 +17,7 @@
 │ BuildPipeline · FlashPipeline (ArduinoCliUpload, MpremoteDeploy adapters)             │
 │ DeviceManager (PortLister adapter) · SerialManager · DriverHub (macOS/Linux/Windows)  │
 │ AiService (providers: Anthropic / OpenAI / Gemini) · SetupService · Logger · EventBus │
+│ WokwiService (diagram/toml generation as proposals, wokwi-cli runs)                   │
 │ ProcessRunner — the only way to execute programs (allowlist, no shell, timeouts)      │
 └───────────────▲──────────────────────────────────────────────────────────────────────┘
                 │ imports (pure, no I/O)
@@ -25,7 +26,7 @@
 │ circuit graph/ops/history/geometry/layout · validation engine + rules · pin sync     │
 │ parsers (compiler, flash tools, runtime) · serial (lines, ANSI, telemetry)          │
 │ proposals (diff, selection) · docs generators · templates · sim · ai (context,       │
-│ schemas, prompts, tasks)                                                             │
+│ schemas, prompts, tasks) · monitor (protocol, alert engine) · wokwi (export)          │
 └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -81,3 +82,11 @@ Derived (never stored twice): nets, pin map (component pin → board GPIO, throu
 | AI provider | implement `AIProvider` in `main/ai/providers.ts` |
 | MCU emulator | implement `McuRuntime` (`core/sim/types.ts`), map in `createRuntime` |
 | OS adapter | `PortLister`, `UsbEnumerator`, `SecretStore` |
+| Theme colour | CSS variable in `styles/app.css` (`:root` = dark, `[data-theme='light']` = light); canvas/SVG code reads variables (`theme.ts` `cssVar`) |
+| Monitoring metric / threshold | `core/monitor/metrics.ts` (`METRICS`) |
+| Monitoring data source | feed lines to `useMonitor().ingestLines/ingestChunk` (renderer) — the engine is source-agnostic |
+| Wokwi part mapping | `core/wokwi/export.ts` (`NATIVE`, `WOKWI_BOARDS`) — only with verified pin names |
+
+## Infrastructure monitoring (Theme 08)
+
+`core/monitor` (pure): `protocol.ts` parses telemetry frames and `EVT` lines and formats commands; `engine.ts` (`InfraMonitor`) keeps readings/history, thresholds (default/device/local), detected conditions with hysteresis, firmware alerts, commands with ACK/NAK/timeout, confirmed actuator states, sensor health, stream liveness, discrepancies and a timeline, and produces the AI summary. The renderer store `state/monitor.ts` feeds it from `serial.data` events (hardware), the simulator worker's UART (simulated) and `process.output` of a `wokwi-cli` run (simulated), and sends commands back over the same stream. Automation itself lives in the firmware (template `infra-monitor`). See [MONITORING.md](MONITORING.md) and [WOKWI.md](WOKWI.md).

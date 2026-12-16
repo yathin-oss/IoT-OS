@@ -17,7 +17,10 @@ A hybrid of:
    - weak drivers: MCU pull-ups and values propagated through series resistors into otherwise undriven nets;
    - LEDs light when V(anode) − V(cathode) ≥ 75 % of their forward voltage; brightness follows PWM duty;
    - servos derive their angle from the measured pulse width; buzzers from level/frequency; relays from IN level (active-low aware).
+   - an undriven net tied through two or more resistors to driven nets settles at the conductance-weighted average (resistive dividers, e.g. the ACS712 10 kΩ/20 kΩ divider on ESP32);
+   - DHT11/DHT22 report their temperature/humidity stimuli.
    It is **not SPICE**: no currents or analog transients.
+3. **Protocol emulation** — DHT11/DHT22 on the ATmega328P: when the firmware pulls DATA low for ≥ 500 µs and releases it, the sensor answers with the datasheet waveform (80 µs low/high, 40 bits of 50 µs low + 26/70 µs high, checksum), scheduled on the CPU clock. The unmodified Adafruit DHT library decodes it. The sensor stays silent if it is not powered/grounded.
 
 The MCU and the solver run in lock-step slices (4 per 20 ms step) inside a **Web Worker**, paced to real time (0.25×–2×). Pin activity is tracked per cycle to compute duty cycle, frequency and pulse width; a single level change in a window is reported as a level, not PWM.
 
@@ -31,7 +34,9 @@ The MCU and the solver run in lock-step slices (4 per 20 ms step) inside a **Web
 | Component | Simulated |
 |---|---|
 | LED, resistor, push button, potentiometer, soil moisture, LDR, PIR, relay, active/passive buzzer, SG90 servo | ✅ |
-| DHT11/DHT22, HC-SR04 | ❌ protocol timing not emulated (firmware reads fail as with a disconnected sensor) |
+| DHT11/DHT22 | ✅ protocol emulated on Uno/Nano (temperature/humidity sliders); readings shown on circuit-only boards |
+| Water leak sensor, ACS712 current sensor | ✅ analog output (wetness / load-current sliders; ACS712 DC model at 5 V) |
+| HC-SR04 | ❌ echo timing not emulated (firmware reads fail as with a disconnected sensor) |
 | BME280, SSD1306, LCD1602, ST7789 | ❌ I2C/SPI device emulation not implemented |
 | Stepper, HC-05, nRF24L01+ | ❌ |
 
@@ -42,4 +47,7 @@ Unsupported parts are labelled "no sim" in the palette and "not simulated" on th
 1. Build the project (Uno/Nano) — the simulator uses the last successful build and warns if sources changed since.
 2. Press **Run**. The banner shows mode, firmware age, simulated time and real-time ratio.
 3. Click buttons, drag sliders for analog sensors/potentiometers in the inspector, watch LEDs/servo/relay state and the simulated serial console (with input).
-4. Editing the circuit stops the simulation (to avoid showing stale behaviour).
+4. Editing the circuit stops the simulation (to avoid showing stale behaviour). Switching to another tab (e.g. the Monitor) keeps it running; closing the Simulator tab or switching projects stops it.
+5. Firmware that speaks the monitoring protocol feeds the **Monitor** (source *SIMULATED · IoT-OS simulator*), which can also send it `SET`/`GET`/`MUTE` commands through the simulated UART.
+
+ESP32 firmware cannot run in the in-app simulator; use the Wokwi workflow ([WOKWI.md](WOKWI.md)).

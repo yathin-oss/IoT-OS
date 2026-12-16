@@ -1,14 +1,16 @@
-import { Bot, Hammer, PanelBottom, PanelLeft, PanelRight, Search, Square, Upload } from 'lucide-react';
+import { Bot, Hammer, Moon, PanelBottom, PanelLeft, PanelRight, Search, Square, Sun, Upload } from 'lucide-react';
 import { displayKeys, runCommand } from '../../commands';
 import { useProject } from '../../state/project';
 import { useBuild, useDevices } from '../../state/runtime';
 import { useUi } from '../../state/ui';
+import { toggleTheme, useResolvedTheme } from '../../theme';
 
 export function TitleBar() {
   const snapshot = useProject((s) => s.snapshot);
   const { running, flashing } = useBuild();
   const port = useDevices((s) => s.selectedPort);
   const ui = useUi();
+  const theme = useResolvedTheme();
   return (
     <div className="titlebar">
       <div className="brand">
@@ -49,6 +51,9 @@ export function TitleBar() {
         </button>
         <button className={`icon-btn${ui.copilotOpen ? ' active' : ''}`} onClick={() => runCommand('view.copilot')} title="Toggle Copilot">
           <PanelRight size={15} />
+        </button>
+        <button className="icon-btn" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle light/dark theme" data-testid="theme-toggle">
+          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
         </button>
         <button className="icon-btn" onClick={() => runCommand('ai.ask')} title="Ask Copilot">
           <Bot size={15} />

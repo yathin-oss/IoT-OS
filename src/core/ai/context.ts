@@ -24,7 +24,8 @@ export type ContextSectionId =
   | 'device'
   | 'build'
   | 'serial'
-  | 'simulator';
+  | 'simulator'
+  | 'monitoring';
 
 export interface ContextFile {
   path: string;
@@ -46,6 +47,8 @@ export interface ContextInput {
   build?: { status: string; diagnostics: Diagnostic[]; outputTail: string[] };
   serial?: { port: string; baud: number; lines: string[]; runtimeIssues: Diagnostic[] };
   simulator?: { mode: string; summary: string };
+  /** Monitoring summary from the IoT-OS Monitor (core/monitor InfraMonitor.summary). */
+  monitoring?: string;
 }
 
 export interface ContextSectionReport {
@@ -76,12 +79,12 @@ interface Section {
 export const estimateTokens = (s: string): number => Math.ceil(s.length / 4);
 
 const PRIORITIES: Record<ContextIntent, Partial<Record<ContextSectionId, number>>> = {
-  chat: { project: 0, hardware: 1, circuit: 2, 'active-file': 3, diagnostics: 4, dependencies: 5, device: 6, build: 7, serial: 8, simulator: 9, toolchain: 10 },
-  'explain-code': { 'active-file': 0, project: 1, circuit: 2, hardware: 3, dependencies: 4, diagnostics: 5 },
-  'edit-code': { 'active-file': 0, project: 1, circuit: 2, hardware: 3, source: 4, dependencies: 5, diagnostics: 6, build: 7 },
+  chat: { project: 0, hardware: 1, circuit: 2, 'active-file': 3, monitoring: 4, diagnostics: 5, dependencies: 6, device: 7, build: 8, serial: 9, simulator: 10, toolchain: 11 },
+  'explain-code': { 'active-file': 0, project: 1, circuit: 2, hardware: 3, dependencies: 4, diagnostics: 5, monitoring: 6 },
+  'edit-code': { 'active-file': 0, project: 1, circuit: 2, hardware: 3, source: 4, dependencies: 5, diagnostics: 6, monitoring: 7, build: 8 },
   'fix-build': { build: 0, source: 1, 'active-file': 2, project: 3, dependencies: 4, toolchain: 5, hardware: 6, circuit: 7, diagnostics: 8 },
-  'debug-serial': { serial: 0, source: 1, circuit: 2, hardware: 3, device: 4, project: 5, dependencies: 6, diagnostics: 7, build: 8, simulator: 9 },
-  'generate-firmware': { project: 0, circuit: 1, hardware: 2, dependencies: 3, source: 4, 'active-file': 5, diagnostics: 6 },
+  'debug-serial': { serial: 0, monitoring: 1, source: 2, circuit: 3, hardware: 4, device: 5, project: 6, dependencies: 7, diagnostics: 8, build: 9, simulator: 10 },
+  'generate-firmware': { project: 0, circuit: 1, hardware: 2, dependencies: 3, source: 4, 'active-file': 5, diagnostics: 6, monitoring: 7 },
   hardware: { project: 0, hardware: 1, circuit: 2, diagnostics: 3, source: 4 },
 };
 
@@ -203,6 +206,7 @@ export function buildContext(
     });
   }
   if (input.simulator) add({ id: 'simulator', title: 'SIMULATOR', truncate: 'head', content: `Mode: ${input.simulator.mode}\n${input.simulator.summary}` });
+  if (input.monitoring?.trim()) add({ id: 'monitoring', title: 'MONITORING (live telemetry, thresholds, alerts, actuator responses)', truncate: 'tail', content: input.monitoring.trim() });
 
   sections.sort((a, b) => a.priority - b.priority);
   const reports: ContextSectionReport[] = [];

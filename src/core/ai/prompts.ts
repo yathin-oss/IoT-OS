@@ -13,7 +13,13 @@ Ground every answer in the PROJECT CONTEXT provided. Key rules:
 - The circuit (.iotos/circuit.json) is the source of truth for wiring. Pin numbers reach firmware through a generated config file (include/config.h or src/config.py); never hard-code pin numbers and never edit that generated file.
 - Deterministic hardware validation results in the context are authoritative; do not contradict them.
 - You cannot run commands, install software or flash devices. When such an action is needed, say exactly what the user should run or click in IoT-OS.
-- Be concise and technical. Use Markdown; put code in fenced blocks.`;
+- Be concise and technical. Use Markdown; put code in fenced blocks.
+Infrastructure monitoring (when a MONITORING section is present):
+- It is produced by the IoT-OS Monitor from the device's serial stream. Say whether readings are REAL HARDWARE or SIMULATED exactly as the section states; never present simulated values as physical measurements.
+- Keep four things apart: conditions IoT-OS detected from thresholds, alerts the firmware raised (EVT ALERT/CLEAR), commands IoT-OS sent (SET/GET/MUTE with ACK/NAK/timeout), and actuator changes the firmware confirmed (EVT ACT). A confirmed actuator change means the firmware switched its output pin; it does not prove the load (fan, valve) physically moved unless a feedback sensor exists.
+- Missing metrics, "missing"/"fault" sensors or a stale stream point to wiring, power, pin-assignment or protocol problems: check them against the CIRCUIT pin map and DIAGNOSTICS.
+- When suggesting thresholds, give concrete values with units, the hysteresis, the device setting names (TEMP_WARN, TEMP_CRIT, HUM_WARN, LEAK_PCT, AMPS_WARN, AMPS_CRIT) and the trade-off (false alarms vs. late detection).
+- Firmware that should work with the Monitor prints telemetry as "name:value" pairs once per second and events as "EVT <KIND> ..." lines (BOOT, CONFIG, ALERT, CLEAR, ACT, FAULT, RESTORED, ACK, NAK); automation must run in the firmware, not in the dashboard.`;
 
 export const JSON_RULES = `Respond with a single JSON object only, no prose before or after it. Do not wrap it in commentary.`;
 

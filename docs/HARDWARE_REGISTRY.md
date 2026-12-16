@@ -20,11 +20,33 @@ Pins resolve by id or alias, case-insensitively (`25`, `D25`, `IO25` → `GPIO25
 
 The registry constructor verifies every definition (duplicate ids/aliases, header and bus references). Data was authored from the vendor references listed in each definition; please report discrepancies with your board revision.
 
-## Components (21)
+## Components (23)
 
-LED, resistor, push button, potentiometer, breadboard (layout aid), DHT11, DHT22, BME280, capacitive soil moisture, LDR module, HC-SR04, PIR HC-SR501, SSD1306 OLED (I2C), LCD1602 + PCF8574 (I2C), ST7789 TFT (SPI), SG90 servo, relay module, active/passive buzzer, 28BYJ-48 + ULN2003, HC-05, nRF24L01+.
+LED, resistor, push button, potentiometer, breadboard (layout aid), DHT11, DHT22, BME280, capacitive soil moisture, LDR module, HC-SR04, PIR HC-SR501, **water leak / water level sensor module**, **ACS712 hall-effect current sensor (5 A; 20 A/30 A variants via firmware sensitivity)**, SSD1306 OLED (I2C), LCD1602 + PCF8574 (I2C), ST7789 TFT (SPI), SG90 servo, relay module, active/passive buzzer, 28BYJ-48 + ULN2003, HC-05, nRF24L01+.
+
+The water sensor's analog output follows its supply (power it from 3V3 on ESP32). The ACS712 needs 5 V and outputs up to ~3.4 V over its 5 A range (more on the 20/30 A variants): on 3.3 V boards the validator requires a divider — see below.
 
 Each `ComponentDefinition` declares pins with roles (`power`, `ground`, `signal`, `bus`, `passive`), required board capabilities, bus kind/signal, output high level (`supply` or volts), input tolerance, supply range and current, I2C address property, properties (hardware and simulation stimuli), firmware libraries per architecture with the headers they provide, MicroPython modules/mip packages, firmware symbols, simulation model and render hints.
+
+## ESP32 DevKit V1 (`esp32-devkit-v1`) in detail
+
+DOIT 30-pin board, ESP32-WROOM-32, 3.3 V logic (**not 5 V tolerant**), Wi-Fi + Bluetooth, USB bridge CP210x / CH340 / CH9102 (identified by VID/PID, "possible" confidence because other ESP32 boards use the same bridges). FQBN `esp32:esp32:esp32doit-devkit-v1` (Boards Manager URL `https://espressif.github.io/arduino-esp32/package_esp32_index.json`).
+
+| Pins | Restriction enforced by validation |
+|---|---|
+| GPIO34, 35, 36 (VP), 39 (VN) | input-only, no internal pull-ups (`PIN_INPUT_ONLY` for outputs) — good ADC1 inputs |
+| GPIO32, 33, 34, 35, 36, 39 | **ADC1** — usable for analog reads with Wi-Fi on |
+| GPIO0, 2, 4, 12–15, 25–27 | **ADC2** — `PIN_ADC2_WIFI` error when the project uses Wi-Fi |
+| GPIO0, 2, 5, 12, 15 | strapping pins (`PIN_STRAPPING` warning); GPIO2 is the on-board LED |
+| GPIO1 (TX0), 3 (RX0) | USB serial — upload and `Serial` (`PIN_USB_SERIAL` warning) |
+| GPIO6–11 | SPI flash — not on the header model (`PIN_FLASH` blocking if referenced) |
+| GPIO16/17 | PSRAM on WROVER modules (warning) |
+| DAC | GPIO25, 26 |
+| Power | `3V3` (500 mA budget shared with the ESP32), `VIN` (5 V from USB), `GND` |
+
+Default buses: I2C SDA 21 / SCL 22, VSPI SCK 18 / MISO 19 / MOSI 23 / CS 5 (flexible pin mux: other pins produce `BUS_NON_DEFAULT_PINS` info only). PWM (LEDC) is available on every output-capable GPIO; ADC reads are 12-bit (`analogRead` 0–4095, `analogReadMilliVolts` calibrated).
+
+Tested: registry integrity, alias resolution, validation rules above (unit tests), every template on this board, build/upload/serial flows against test doubles, and the Smart Infrastructure Monitor firmware compiled with the real esp32 core 4.0.0 (ESP32, S3, C3). Not tested here: flashing and running on a physical board.
 
 ## Adding a board
 
@@ -47,7 +69,7 @@ Each `ComponentDefinition` declares pins with roles (`power`, `ground`, `signal`
 | `NET_GPIO_SHORT`, `NET_GPIO_TO_RAIL`, `OUTPUT_CONTENTION` | error / warning / warning | shorted GPIOs, GPIO tied to a rail, multiple drivers |
 | `SUPPLY_OVERVOLTAGE` / `SUPPLY_UNDERVOLTAGE` | error / warning | component supply outside its range |
 | `SUPPLY_TO_GROUND`, `GROUND_TO_SUPPLY`, `GROUND_NOT_GROUNDED`, `POWER_FROM_GPIO` | blocking / blocking / warning / warning | power pin mistakes |
-| `LOGIC_OVERVOLTAGE` | error (signal) / warning (bus pull-ups) | e.g. HC-SR04 ECHO 5 V into a 3.3 V ESP32 |
+| `LOGIC_OVERVOLTAGE` | error (signal) / warning (bus pull-ups) | e.g. HC-SR04 ECHO 5 V into a 3.3 V ESP32. A resistive divider (series resistor to the GPIO + resistor from the GPIO to GND) is recognised and the scaled level is checked |
 | `INPUT_OVERVOLTAGE` | error | 5 V board driving a 3.6 V input (e.g. HC-05 RXD) |
 | `LED_NO_RESISTOR`, `LED_REVERSED` | warning | LED wiring |
 | `I2C_ADDRESS_CONFLICT` | error | two devices with one address on a bus |

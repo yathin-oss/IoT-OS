@@ -315,6 +315,31 @@ const power: ValidationRule = {
   },
 };
 
+/**
+ * When a signal reaches a GPIO through series resistor `via` and the GPIO net is
+ * also tied to GND through another resistor, returns the divider ratio
+ * R_bottom / (R_series + R_bottom); otherwise null.
+ */
+function dividerRatio(ctx: Parameters<ValidationRule['check']>[0], via: string, boardPinId: string): number | null {
+  const net = ctx.graph.netOf.get(`board:${boardPinId}`);
+  const viaInst = ctx.graph.instances.get(via);
+  if (!net || !viaInst) return null;
+  const ohms = (id: string) => {
+    const v = ctx.graph.instances.get(id)?.props['resistance'];
+    return typeof v === 'number' && v > 0 ? v : null;
+  };
+  const top = ohms(via);
+  if (top === null) return null;
+  for (const e of net.endpoints) {
+    if (e.kind !== 'component' || e.instance.id === via || e.def.sim.model !== 'resistor') continue;
+    const other = e.def.pins.find((p) => p.id !== e.pin.id);
+    const otherNet = other ? ctx.graph.netOf.get(`${e.instance.id}:${other.id}`) : undefined;
+    const bottom = ohms(e.instance.id);
+    if (otherNet?.hasGround && bottom !== null) return bottom / (top + bottom);
+  }
+  return null;
+}
+
 const logicLevels: ValidationRule = {
   id: 'logic-levels',
   description: 'Signal voltages are compatible between board and components.',
@@ -327,7 +352,9 @@ const logicLevels: ValidationRule = {
       const label = `${labelOf(ctx, b.componentId)}.${cp.label}`;
       const target = { componentId: b.componentId, componentPin: b.componentPin, boardPin: b.boardPin.id };
       if (cp.outputHigh !== undefined) {
-        const level = cp.outputHigh === 'supply' ? ctx.supplyOf(b.componentId) : cp.outputHigh;
+        const raw = cp.outputHigh === 'supply' ? ctx.supplyOf(b.componentId) : cp.outputHigh;
+        const ratio = b.via ? dividerRatio(ctx, b.via, b.boardPin.id) : null;
+        const level = raw !== null && ratio !== null ? raw * ratio : raw;
         if (level !== null && level > tolerance) {
           const isBus = cp.role === 'bus';
           out.push(

@@ -453,7 +453,7 @@ export function CircuitCanvas({ diagnostics }: { diagnostics: Diagnostic[] }) {
             <g key={inst.id} data-component={inst.id}>
               {sel && <rect x={inst.x - 6} y={inst.y - 6} width={def.visual.width + 12} height={def.visual.height + 12} rx={6} fill="none" stroke="#3e8ef7" strokeDasharray="4 3" pointerEvents="none" transform={inst.rotation ? `rotate(${inst.rotation} ${inst.x + def.visual.width / 2} ${inst.y + def.visual.height / 2})` : undefined} />}
               <ComponentBody inst={inst} def={def} sim={simComp?.[inst.id]} onPress={(down) => stimulus && sim.stimulus(inst.id, stimulus, down)} />
-              <text x={inst.x + def.visual.width / 2} y={inst.y - 9} textAnchor="middle" fill={sev === 'error' || sev === 'blocking' ? '#ef5350' : sev === 'warning' ? '#e5a50a' : '#9aa3b2'} fontSize={10} fontWeight={600} pointerEvents="none">
+              <text x={inst.x + def.visual.width / 2} y={inst.y - 9} textAnchor="middle" style={{ fill: sev === 'error' || sev === 'blocking' ? 'var(--err)' : sev === 'warning' ? 'var(--warn)' : 'var(--canvas-text)' }} fontSize={10} fontWeight={600} pointerEvents="none">
                 {inst.label}
                 {sev && sev !== 'info' ? ' ⚠' : ''}
               </text>
@@ -479,7 +479,7 @@ export function CircuitCanvas({ diagnostics }: { diagnostics: Diagnostic[] }) {
                       <title>{`${inst.label}.${pd.label}`}</title>
                     </circle>
                     {def.visual.shape === 'module' && (
-                      <text x={p.x} y={p.y + 13} textAnchor="middle" fill="#8d94a0" fontSize={7.5} pointerEvents="none">
+                      <text x={p.x} y={p.y + 13} textAnchor="middle" style={{ fill: 'var(--canvas-text-dim)' }} fontSize={7.5} pointerEvents="none">
                         {p.id}
                       </text>
                     )}

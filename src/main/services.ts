@@ -20,6 +20,7 @@ import { EnvOverrideSecretStore, FileSecretStore, type SecretStore } from './set
 import { SECRET_ENV, SettingsService } from './settings/settings';
 import { SetupService } from './setup/setupService';
 import { ToolchainManager } from './toolchain/toolchainManager';
+import { WokwiService } from './wokwi/wokwiService';
 import { IotosError } from '../core/errors';
 
 export interface ServiceOptions {
@@ -114,6 +115,7 @@ export function createServices(opts: ServiceOptions) {
       return createProvider(id, baseUrl ? { ...cfg, baseUrl } : cfg);
     });
   const ai = new AiService(settings, projects, proposals, build, serial, devices, toolchains, bus, log('ai'), providerFactory);
+  const wokwi = new WokwiService(projects, proposals, build, runner, resolver, settings, log('wokwi'));
   const setup = new SetupService(toolchains, drivers, ai, () => settings.raw.workspaceDir, { name: opts.runtime.kind === 'electron' ? 'Electron' : 'Node.js', version: opts.runtime.electronVersion ?? process.versions.node });
 
   if (opts.startDevicePolling !== false) devices.start();
@@ -138,12 +140,14 @@ export function createServices(opts: ServiceOptions) {
     drivers,
     ai,
     setup,
+    wokwi,
     async dispose(): Promise<void> {
       devices.stop();
       await serial.close().catch(() => undefined);
       build.cancel();
       flash.cancel();
       ai.cancel();
+      wokwi.stop();
       projects.close();
     },
   };

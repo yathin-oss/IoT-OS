@@ -24,6 +24,7 @@ Each entry: decision · alternatives · reason · trade-offs · impact.
 - **Gating policy:** BLOCKING stops build; ERROR stops upload unless the user explicitly confirms (physical wiring may differ from the model); WARNING/INFO never block.
 
 ## D5 — Simulator: hybrid (AVR8js MCU emulation + logic-level circuit solver)
+> Update (Theme 08): DHT11/DHT22 are now emulated on the ATmega328P (D14); resistive dividers are solved (Millman); ESP32 firmware can run in Wokwi (D13).
 - **Alternatives:** Wokwi API (proprietary/cloud), QEMU for ESP32 (heavy, partial peripherals), SPICE (overkill, no firmware), mock-only animation (rejected: not a real simulation).
 - **Reason:** AVR8js (MIT) executes the real compiled `.hex` cycle-accurately in JS, including timers, PWM, ADC and USART, in a Web Worker. A logic-level solver over the circuit graph gives every board meaningful circuit behaviour (drivers, pull-ups, buttons, resistors, LEDs, analog sources, shorts).
 - **Trade-offs:** firmware emulation only for ATmega328P boards; ESP32/RP2040/RA4M1 are circuit-only (manual pin driving). Protocol devices (DHT, I2C/SPI displays, HC-SR04 timing) are not emulated and are labelled so.
@@ -48,6 +49,19 @@ Each entry: decision · alternatives · reason · trade-offs · impact.
 
 ## D10 — Driver installation is guidance-only
 - **Reason:** silent/privileged driver installation is risky and on macOS requires user approval of system extensions anyway. IoT-OS identifies the chip, determines whether a serial port was created, explains the OS-specific situation and links to the vendor's signed driver after explicit confirmation.
+
+## D12 — Infrastructure monitoring over the existing serial stream (Theme 08)
+- **Alternatives:** MQTT broker or HTTP endpoint on the device; a separate Python backend (FastAPI) for telemetry.
+- **Reason:** the device already talks to IoT-OS over USB serial, and the in-app simulator and Wokwi both expose a serial console. A line protocol (labelled telemetry pairs + `EVT …` events + `SET/GET/MUTE` commands) works identically over all three and keeps the Serial Plotter, export and AI debugging working. The engine is pure TypeScript in `core/monitor`, like the rest of the domain logic. Automation runs in firmware; the dashboard only observes and sends commands, and keeps detected conditions, firmware alerts, commands and confirmed responses separate.
+- **Trade-offs:** one monitored device at a time; no remote/cloud access. A network transport can be added as another line source.
+
+## D13 — Wokwi via generated files + the official CLI
+- **Alternatives:** embedding wokwi.com, an ESP32 emulator in-app (QEMU), undocumented APIs.
+- **Reason:** `diagram.json`/`wokwi.toml` and `wokwi-cli` are Wokwi's documented integration points (VS Code extension and CI). Only parts with verified pin names map natively; sensors Wokwi lacks become labelled stand-ins (potentiometer / slide switch) so the simulation never pretends a part exists.
+- **Trade-offs:** requires a user token and network; ESP32 DevKit V1 only; not interactive from IoT-OS.
+
+## D14 — DHT protocol emulation on the AVR runtime
+- **Reason:** temperature/humidity are central to the monitoring demo and the DHT library's bit-banged protocol can be emulated exactly by scheduling pin changes on the AVR8js CPU clock after the start signal. The real library decodes the emulated sensor; an unpowered sensor does not answer (firmware sees the same failure as on hardware).
 
 ## D11 — Secrets
 - Electron `safeStorage` (OS keychain) when available; otherwise a 0600 file in the user data directory. Environment variables override. Keys never reach the renderer, logs, diagnostics exports or child processes.

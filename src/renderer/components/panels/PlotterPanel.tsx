@@ -1,3 +1,4 @@
+import { cssVar, useResolvedTheme } from '../../theme';
 import { Pause, Play, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { plotter, useSerial } from '../../state/runtime';
@@ -9,6 +10,7 @@ const COLORS = ['#3e8ef7', '#30a46c', '#f5a524', '#e5484d', '#8e4ec6', '#12a594'
  * docs/SERIAL.md) from the live serial stream.
  */
 export function PlotterPanel() {
+  const theme = useResolvedTheme();
   const { plotVersion, plotPaused, set, clearPlot, status } = useSerial();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -59,8 +61,8 @@ export function PlotterPanel() {
       const pad = { l: 52, r: 10, t: 10, b: 18 };
       const pw = w - pad.l - pad.r;
       const ph = h - pad.t - pad.b;
-      g.strokeStyle = '#262a32';
-      g.fillStyle = '#8d94a0';
+      g.strokeStyle = cssVar('--border', '#262a32');
+      g.fillStyle = cssVar('--text-dim', '#8d94a0');
       g.font = '11px ui-monospace, monospace';
       g.lineWidth = 1;
       for (let i = 0; i <= 4; i++) {
@@ -94,7 +96,7 @@ export function PlotterPanel() {
       });
     });
     return () => cancelAnimationFrame(raf);
-  }, [plotVersion, hidden, windowSize, auto, range]);
+  }, [plotVersion, hidden, windowSize, auto, range, theme]);
 
   return (
     <>

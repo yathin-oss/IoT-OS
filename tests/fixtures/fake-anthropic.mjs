@@ -37,6 +37,11 @@ createServer((req, res) => {
     if (last.includes('"edits": [{"path"')) {
       const main = fileFromContext(last, 'src/main.cpp') ?? '';
       text = JSON.stringify({ summary: 'Shortened the debounce delay to 10 ms.', edits: [{ path: 'src/main.cpp', content: main.replace('delay(20);', 'delay(10);') }], notes: ['Assumes a clean push button.'] });
+    } else if (last.includes('### MONITORING') && last.includes('Explain the current telemetry')) {
+      const section = last.slice(last.indexOf('### MONITORING'));
+      const source = /Source: (.*)/.exec(section)?.[1] ?? 'unknown';
+      const alerts = /Firmware alerts \(active\): (.*)/.exec(section)?.[1] ?? 'unknown';
+      text = `Monitoring context received. Source: ${source}. Firmware alerts: ${alerts}.`;
     } else {
       const pin = /BTN1\.1 -> (\w+)/.exec(last)?.[1] ?? 'unknown';
       text = `The button BTN1 is wired to **${pin}** and read through \`BTN1_PIN\` from config.h.`;

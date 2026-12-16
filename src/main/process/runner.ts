@@ -19,6 +19,8 @@ export interface RunOptions {
   onStderr?: (text: string) => void;
   /** Do not emit output events to the UI (e.g. high-frequency polling). */
   quiet?: boolean;
+  /** Called synchronously once the process record exists (long-running tools). */
+  onStart?: (record: ProcessRecord) => void;
 }
 
 export interface RunResult {
@@ -31,7 +33,7 @@ export interface RunResult {
 const MAX_CAPTURE = 4 * 1024 * 1024;
 
 /** Environment variables never passed to external tools. */
-const SECRET_ENV = /^(ANTHROPIC_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|IOTOS_HOST_TOKEN|IOTOS_.*_BASE_URL)$/;
+const SECRET_ENV = /^(ANTHROPIC_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|WOKWI_CLI_TOKEN|IOTOS_HOST_TOKEN|IOTOS_.*_BASE_URL)$/;
 
 function toolEnv(extra: Record<string, string> | undefined): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
@@ -112,6 +114,7 @@ export class ProcessRunner {
     }
     this.outputs.set(id, '');
     if (!opts.quiet) this.bus.emit('process.started', { ...record });
+    opts.onStart?.({ ...record });
     const log = this.logger.scope('process');
     log.info(`start ${opts.tool}: ${opts.purpose}`, { id, command: record.command, cwd: opts.cwd });
 

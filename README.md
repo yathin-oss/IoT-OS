@@ -75,3 +75,4 @@ IOTOS_HW_TESTS=1 IOTOS_HW_PORT=/dev/cu.usbserial-0001 IOTOS_HW_BOARD=esp32-devki
 
   
 # IoT-OS_SolvEx-Hackathon
+# IoT-OS_SolvEx-Hackathon

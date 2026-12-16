@@ -7,6 +7,7 @@ import { ProjectsView } from '../views/ProjectsView';
 import { SearchView } from '../views/SearchView';
 import { SettingsNav } from '../views/SettingsNav';
 import { SimulatorSideView } from '../simulator/Palette';
+import { MonitorSideView } from '../pages/MonitorPage';
 
 export function SideBar() {
   const activity = useUi((s) => s.activity);
@@ -19,6 +20,8 @@ export function SideBar() {
       return <ProjectsView />;
     case 'simulator':
       return <SimulatorSideView />;
+    case 'monitor':
+      return <MonitorSideView />;
     case 'devices':
       return <DevicesView />;
     case 'libraries':

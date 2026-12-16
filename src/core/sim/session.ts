@@ -52,9 +52,30 @@ export class SimulationSession {
     if (opts.firmwareHex) {
       this.runtime = (opts.runtimeFactory ?? createRuntime)(this.board, opts.firmwareHex);
       this.mode = 'mcu';
+      this.attachSensors();
     } else {
       this.runtime = null;
       this.mode = 'circuit-only';
+    }
+  }
+
+  /** Connects protocol-level sensor emulations (DHT) to the MCU runtime. */
+  private attachSensors(): void {
+    const rt = this.runtime;
+    if (!rt?.attachDht) return;
+    for (const [id, def] of this.graph.defs) {
+      if (def.sim.model !== 'dht') continue;
+      const kind = def.type === 'dht11' ? 'dht11' : 'dht22';
+      const net = this.graph.netOf.get(`${id}:DATA`);
+      const pin = net?.boardPins[0];
+      if (!pin) continue;
+      rt.attachDht(pin.gpio, kind, () => {
+        // The sensor only answers when powered and grounded, like the real part.
+        const solved = solveCircuit({ graph: this.graph, board: this.board, mcuPins: new Map(), props: (cid) => this.props(cid) });
+        const st = solved.components[id];
+        if (st?.kind !== 'dht' || !st.powered) return null;
+        return { temperature: st.temperature, humidity: st.humidity };
+      });
     }
   }
 

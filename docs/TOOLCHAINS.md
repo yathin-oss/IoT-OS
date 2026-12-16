@@ -12,6 +12,7 @@ All external programs run through `ProcessRunner` (see SECURITY.md). Tools are d
 | `avrdude` | AVR programming (ships with `arduino:avr`; invoked by arduino-cli) | — | `arduino-cli core install arduino:avr` |
 | `mpy-cross` | exact MicroPython syntax checking (falls back to CPython `ast`) | — | `pip install mpy-cross` |
 | `python3`, `git` | Python tools; `git init` for new projects | — | |
+| `wokwi-cli` (optional) | run ESP32 firmware in the Wokwi simulator, stream its serial output into the Monitor ([WOKWI.md](WOKWI.md)); receives `WOKWI_CLI_TOKEN` only via its own environment | — | `curl -L https://wokwi.com/ci/install.sh \| sh` (also searched in `~/.wokwi/bin`) |
 
 Devices → Toolchains and the Setup check show installed / missing / invalid-version / unsupported with the fix command.
 

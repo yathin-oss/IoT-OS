@@ -77,7 +77,9 @@ export default defineConfig({
         ANTHROPIC_API_KEY: 'e2e-fake-key-not-a-secret',
         FAKE_ARDUINO_HEX: hexFile,
         FAKE_ARDUINO_CORES: 'arduino:avr',
-        FAKE_ARDUINO_LIBS: '',
+        FAKE_ARDUINO_LIBS: 'DHT sensor library,Adafruit Unified Sensor',
+        // Real firmware compiled from the infra-monitor template (see docs/TESTING.md).
+        FAKE_ARDUINO_HEX_MAP: `IoT-OS Smart Infrastructure Monitor=>${resolve(E2E.root, 'tests/fixtures/infra-monitor-uno.hex')}`,
       },
     },
   ],

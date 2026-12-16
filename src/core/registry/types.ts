@@ -230,6 +230,7 @@ export type SimModelId =
   | 'servo'
   | 'relay'
   | 'digital-sensor'
+  | 'dht'
   | 'none';
 
 export interface ComponentDefinition {

@@ -66,7 +66,12 @@ if (cmd === 'version') {
     process.exit(1);
   }
   mkdirSync(buildPath, { recursive: true });
-  if (env.FAKE_ARDUINO_HEX && existsSync(env.FAKE_ARDUINO_HEX)) copyFileSync(env.FAKE_ARDUINO_HEX, join(buildPath, 'sketch.ino.hex'));
+  // FAKE_ARDUINO_HEX_MAP="marker=>file.hex|…": sketches containing a marker get that
+  // (real, pre-compiled) firmware instead of FAKE_ARDUINO_HEX.
+  const sources = walk(join(sketch, 'src')).map((f) => readFileSync(f, 'utf8')).join('\n');
+  const mapped = (env.FAKE_ARDUINO_HEX_MAP ?? '').split('|').map((e) => e.split('=>')).find(([marker, file]) => marker && file && sources.includes(marker) && existsSync(file));
+  if (mapped) copyFileSync(mapped[1], join(buildPath, 'sketch.ino.hex'));
+  else if (env.FAKE_ARDUINO_HEX && existsSync(env.FAKE_ARDUINO_HEX)) copyFileSync(env.FAKE_ARDUINO_HEX, join(buildPath, 'sketch.ino.hex'));
   else writeFileSync(join(buildPath, 'sketch.ino.hex'), ':00000001FF\n');
   writeFileSync(join(buildPath, 'sketch.ino.elf'), 'ELF');
   console.log('Sketch uses 924 bytes (2%) of program storage space. Maximum is 32256 bytes.');

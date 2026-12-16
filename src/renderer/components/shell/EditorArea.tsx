@@ -1,9 +1,10 @@
-import { CircuitBoard, FileText, GitCompare, Home, Settings, Stethoscope, X } from 'lucide-react';
+import { Activity, CircuitBoard, FileText, GitCompare, Home, Settings, Stethoscope, X } from 'lucide-react';
 import { useCircuit } from '../../state/circuit';
 import { useEditor } from '../../state/editor';
 import { useUi, type EditorTab } from '../../state/ui';
 import { CodeEditor } from '../editor/CodeEditor';
 import { HomePage } from '../pages/HomePage';
+import { MonitorPage } from '../pages/MonitorPage';
 import { ProposalReview } from '../pages/ProposalReview';
 import { SettingsPage } from '../pages/SettingsPage';
 import { SetupPage } from '../pages/SetupPage';
@@ -17,6 +18,8 @@ function TabIcon({ tab }: { tab: EditorTab }) {
       return <Home {...p} />;
     case 'simulator':
       return <CircuitBoard {...p} />;
+    case 'monitor':
+      return <Activity {...p} />;
     case 'settings':
       return <Settings {...p} />;
     case 'proposal':
@@ -87,6 +90,7 @@ export function EditorArea() {
           {active.kind === 'home' && <HomePage />}
           {active.kind === 'file' && active.path && <CodeEditor path={active.path} />}
           {active.kind === 'simulator' && <SimulatorPage />}
+          {active.kind === 'monitor' && <MonitorPage />}
           {active.kind === 'settings' && <SettingsPage />}
           {active.kind === 'setup' && <SetupPage />}
           {active.kind === 'proposal' && active.proposalId && <ProposalReview id={active.proposalId} />}

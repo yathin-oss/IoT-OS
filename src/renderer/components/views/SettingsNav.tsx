@@ -4,6 +4,7 @@ const SECTIONS = [
   ['ai', 'AI provider'],
   ['toolchains', 'Toolchains'],
   ['serial', 'Serial'],
+  ['appearance', 'Appearance'],
   ['editor', 'Editor'],
   ['general', 'General'],
   ['about', 'About & diagnostics'],

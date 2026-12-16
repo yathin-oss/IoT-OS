@@ -4,8 +4,10 @@ import { App } from './App';
 import { setupMonaco } from './components/editor/monacoSetup';
 import { initState } from './state/events';
 import './styles/app.css';
+import { initTheme } from './theme';
 
 setupMonaco();
+initTheme();
 
 const root = createRoot(document.getElementById('root')!);
 initState()

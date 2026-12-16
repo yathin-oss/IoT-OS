@@ -103,6 +103,7 @@ export class AiService {
     const { manifest } = model;
     const diagnostics = (await this.projects.diagnostics()).filter((d) => d.severity !== 'info' || d.source === 'sync');
     const input: ContextInput = { manifest, hardware: model.hardware, circuit: model.circuit, diagnostics };
+    if (options.monitoring?.trim()) input.monitoring = options.monitoring;
 
     if (options.activeFile) {
       const content = options.activeContent ?? (await fs.readOrNull(options.activeFile));

@@ -22,6 +22,12 @@ export interface McuRuntime {
   setAnalogInput(gpio: number, volts: number): void;
   takeSerialOutput(): Uint8Array;
   writeSerial(bytes: Uint8Array): void;
+  /**
+   * Optional: emulate a DHT11/DHT22 single-wire sensor on a GPIO. `read` is called
+   * at each start signal; returning null means the sensor does not answer
+   * (unpowered or disconnected).
+   */
+  attachDht?(gpio: number, kind: 'dht11' | 'dht22', read: () => { temperature: number; humidity: number } | null): void;
 }
 
 export type ComponentSimState =
@@ -32,6 +38,7 @@ export type ComponentSimState =
   | { kind: 'button'; pressed: boolean }
   | { kind: 'analog'; volts: number }
   | { kind: 'digital'; high: boolean }
+  | { kind: 'dht'; temperature: number; humidity: number; powered: boolean }
   | { kind: 'unsupported'; reason: string };
 
 export interface NetSimState {

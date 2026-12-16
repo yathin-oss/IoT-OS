@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 
-export type ActivityId = 'explorer' | 'search' | 'projects' | 'simulator' | 'devices' | 'libraries' | 'drivers' | 'settings';
+export type ActivityId = 'explorer' | 'search' | 'projects' | 'simulator' | 'monitor' | 'devices' | 'libraries' | 'drivers' | 'settings';
 export type BottomTab = 'problems' | 'build' | 'terminal' | 'serial' | 'plotter' | 'output';
-export type TabKind = 'home' | 'file' | 'simulator' | 'settings' | 'proposal' | 'setup';
+export type TabKind = 'home' | 'file' | 'simulator' | 'monitor' | 'settings' | 'proposal' | 'setup';
 
 export interface EditorTab {
   id: string;
@@ -98,6 +98,7 @@ export const useUi = create<UiState>((set, get) => ({
     if (s.activity === a && s.sidebarOpen) s.setLayout({ sidebarOpen: false });
     else set({ activity: a, sidebarOpen: true });
     if (a === 'simulator') s.openTab({ id: 'simulator', kind: 'simulator', title: 'Simulator' });
+    if (a === 'monitor') s.openTab({ id: 'monitor', kind: 'monitor', title: 'Monitor' });
     if (a === 'settings') s.openTab({ id: 'settings', kind: 'settings', title: 'Settings' });
   },
   setLayout(patch) {

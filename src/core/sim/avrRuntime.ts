@@ -30,6 +30,33 @@ interface PinTrack {
   lastPulse: number;
 }
 
+interface DhtDevice {
+  kind: 'dht11' | 'dht22';
+  read: () => { temperature: number; humidity: number } | null;
+  /** Cycle at which the MCU started driving the line LOW, or null. */
+  lowSince: number | null;
+  /** While the emulated sensor is answering, the line is driven by it. */
+  responding: boolean;
+}
+
+const us = (micros: number) => Math.round((micros * FREQ_HZ) / 1e6);
+
+/** Encodes a DHT reading into the 5 data bytes sent on the wire. */
+export function encodeDht(kind: 'dht11' | 'dht22', temperature: number, humidity: number): number[] {
+  let bytes: number[];
+  if (kind === 'dht11') {
+    const h = Math.max(0, Math.min(255, humidity));
+    const t = Math.max(0, Math.min(255, temperature));
+    bytes = [Math.floor(h), Math.round((h % 1) * 10) % 10, Math.floor(t), Math.round((t % 1) * 10) % 10];
+  } else {
+    const h = Math.max(0, Math.min(1000, Math.round(humidity * 10)));
+    const tAbs = Math.min(0x7fff, Math.round(Math.abs(temperature) * 10));
+    const t = temperature < 0 ? tAbs | 0x8000 : tAbs;
+    bytes = [h >> 8, h & 0xff, t >> 8, t & 0xff];
+  }
+  return [...bytes, bytes.reduce((a, b) => a + b, 0) & 0xff];
+}
+
 /**
  * ATmega328P emulator (Arduino Uno R3 / Nano) built on avr8js. Executes the
  * actual compiled firmware (.hex from arduino-cli) cycle by cycle, including
@@ -48,6 +75,7 @@ export class Atmega328pRuntime implements McuRuntime {
   private windowStart = 0;
   private serialOut: number[] = [];
   private rxQueue: number[] = [];
+  private readonly dht = new Map<number, DhtDevice>();
 
   constructor(hex: string) {
     const flash = new Uint8Array(FLASH_BYTES);
@@ -70,6 +98,7 @@ export class Atmega328pRuntime implements McuRuntime {
     for (let gpio = 0; gpio <= 19; gpio++) this.track.set(gpio, { level: 0, lastChange: 0, highCycles: 0, rising: 0, lastPulse: 0 });
     const listen = (port: 'B' | 'C' | 'D', offset: number, count: number) => {
       this.ports[port].addListener((value, old) => {
+        if (this.dht.size) this.checkDht();
         const changed = value ^ old;
         for (let bit = 0; bit < count; bit++) {
           if (!(changed & (1 << bit))) continue;
@@ -80,6 +109,60 @@ export class Atmega328pRuntime implements McuRuntime {
     listen('D', 0, 8);
     listen('B', 8, 6);
     listen('C', 14, 6);
+  }
+
+  /**
+   * Emulates a DHT11/DHT22 on `gpio`: when the firmware pulls the line LOW for
+   * at least 500 µs and releases it, the sensor answers with the documented
+   * waveform (80 µs LOW, 80 µs HIGH, then 40 bits of 50 µs LOW + 26 µs/70 µs HIGH),
+   * scheduled on the CPU clock so the library's cycle-counting reads it exactly.
+   */
+  attachDht(gpio: number, kind: 'dht11' | 'dht22', read: () => { temperature: number; humidity: number } | null): void {
+    if (!this.portOf(gpio)) return;
+    this.dht.set(gpio, { kind, read, lowSince: null, responding: false });
+  }
+
+  private checkDht(): void {
+    for (const [gpio, dev] of this.dht) {
+      if (dev.responding) continue;
+      const loc = this.portOf(gpio)!;
+      const st = loc.port.pinState(loc.bit);
+      if (st === PinState.Low) {
+        if (dev.lowSince === null) dev.lowSince = this.cpu.cycles;
+      } else if (st === PinState.Input || st === PinState.InputPullUp) {
+        if (dev.lowSince !== null && this.cpu.cycles - dev.lowSince >= us(500)) this.dhtRespond(gpio, dev);
+        dev.lowSince = null;
+      } else dev.lowSince = null;
+    }
+  }
+
+  private dhtRespond(gpio: number, dev: DhtDevice): void {
+    const reading = dev.read();
+    if (!reading) return;
+    const loc = this.portOf(gpio)!;
+    const bytes = encodeDht(dev.kind, reading.temperature, reading.humidity);
+    // (delay before this level, level) pairs.
+    const wave: [number, boolean][] = [
+      [us(20), false],
+      [us(80), true],
+      [us(80), false],
+    ];
+    for (const byte of bytes) {
+      for (let bit = 7; bit >= 0; bit--) {
+        wave.push([us(50), true]);
+        wave.push([us((byte >> bit) & 1 ? 70 : 26), false]);
+      }
+    }
+    wave.push([us(50), true]);
+    dev.responding = true;
+    let at = 0;
+    for (const [delay, level] of wave) {
+      at += delay;
+      this.cpu.addClockEvent(() => loc.port.setPin(loc.bit, level), at);
+    }
+    this.cpu.addClockEvent(() => {
+      dev.responding = false;
+    }, at + 1);
   }
 
   private onPinChange(gpio: number, level: 0 | 1): void {
@@ -148,6 +231,7 @@ export class Atmega328pRuntime implements McuRuntime {
   }
 
   setDigitalInput(gpio: number, high: boolean): void {
+    if (this.dht.get(gpio)?.responding) return;
     const loc = this.portOf(gpio);
     if (loc) loc.port.setPin(loc.bit, high);
   }

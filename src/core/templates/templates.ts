@@ -3,6 +3,7 @@ import { IotosError } from '../errors';
 import type { ProjectSpec } from '../project/factory';
 import { getRegistry, type HardwareRegistry } from '../registry/registry';
 import type { BoardDefinition, Language, PinCapability } from '../registry/types';
+import { INFRA_MONITOR_CPP, infraThresholdsHeader } from './infraMonitorFirmware';
 
 /**
  * Project templates. Each template builds a ProjectSpec for a chosen board,
@@ -284,6 +285,86 @@ void loop() {
   },
 };
 
+const infraMonitor: ProjectTemplate = {
+  id: 'infra-monitor',
+  name: 'Smart Infrastructure Monitor',
+  description:
+    'Environmental (DHT22), water-leak and energy (ACS712) monitoring with threshold alerts and automatic responses: cooling fan relay, water shut-off valve relay, alarm buzzer and LED. Streams telemetry and events to the IoT-OS Monitor; simulate in-app (Uno/Nano) or in Wokwi (ESP32).',
+  languages: ['arduino-cpp'],
+  architectures: ['esp32', 'esp32s3', 'esp32c3', 'avr'],
+  defaultBoard: 'esp32-devkit-v1',
+  tags: ['monitoring', 'sensors', 'automation', 'infrastructure'],
+  build(board, language): TemplateSpec {
+    const pins = new PinAllocator(board, true);
+    const dht = pins.take(['digital-in', 'digital-out'], ['GPIO4', 'D2', 'GPIO5']);
+    const leak = pins.take(['adc'], ['GPIO34', 'A0', 'GPIO1', 'GPIO0']);
+    const current = pins.take(['adc'], ['GPIO35', 'A1', 'GPIO2', 'GPIO3']);
+    const fan = pins.take(['digital-out'], ['GPIO26', 'D7', 'GPIO6', 'GPIO7']);
+    const valve = pins.take(['digital-out'], ['GPIO27', 'D8', 'GPIO7', 'GPIO10']);
+    const buzzer = pins.take(['digital-out'], ['GPIO25', 'D6', 'GPIO15', 'GPIO5']);
+    const alarm = pins.take(['digital-out'], ['GPIO33', 'D4', 'GPIO16', 'GPIO6']);
+    const logic = powerPin(board, board.logicVoltage);
+    const five = fiveVolt(board);
+    // The ACS712 runs from 5 V; on 3.3 V boards its OUT reaches the ADC through a divider.
+    const divider = board.logicVoltage < 4.5;
+    const components: TemplateSpec['components'] = [
+      { id: 'dht1', type: 'dht22' },
+      { id: 'leak1', type: 'water-leak-sensor' },
+      { id: 'current1', type: 'acs712-current' },
+      { id: 'fan1', type: 'relay-module', label: 'FAN1' },
+      { id: 'valve1', type: 'relay-module', label: 'VALVE1' },
+      { id: 'buzzer1', type: 'buzzer-active' },
+      { id: 'alarm1', type: 'led', props: { color: 'red' } },
+      { id: 'r1', type: 'resistor', props: { resistance: 220 } },
+    ];
+    const connections: TemplateSpec['connections'] = [
+      { from: { node: 'board', pin: logic }, to: { node: 'dht1', pin: 'VCC' } },
+      { from: { node: 'dht1', pin: 'GND' }, to: { node: 'board', pin: 'GND' } },
+      { from: { node: 'dht1', pin: 'DATA' }, to: { node: 'board', pin: dht } },
+      { from: { node: 'board', pin: logic }, to: { node: 'leak1', pin: 'VCC' } },
+      { from: { node: 'leak1', pin: 'GND' }, to: { node: 'board', pin: 'GND' } },
+      { from: { node: 'leak1', pin: 'SIG' }, to: { node: 'board', pin: leak } },
+      { from: { node: 'board', pin: five }, to: { node: 'current1', pin: 'VCC' } },
+      { from: { node: 'current1', pin: 'GND' }, to: { node: 'board', pin: 'GND' } },
+      { from: { node: 'board', pin: five }, to: { node: 'fan1', pin: 'VCC' } },
+      { from: { node: 'fan1', pin: 'GND' }, to: { node: 'board', pin: 'GND' } },
+      { from: { node: 'fan1', pin: 'IN' }, to: { node: 'board', pin: fan } },
+      { from: { node: 'board', pin: five }, to: { node: 'valve1', pin: 'VCC' } },
+      { from: { node: 'valve1', pin: 'GND' }, to: { node: 'board', pin: 'GND' } },
+      { from: { node: 'valve1', pin: 'IN' }, to: { node: 'board', pin: valve } },
+      { from: { node: 'board', pin: buzzer }, to: { node: 'buzzer1', pin: 'SIG' } },
+      { from: { node: 'buzzer1', pin: 'GND' }, to: { node: 'board', pin: 'GND' } },
+      { from: { node: 'board', pin: alarm }, to: { node: 'r1', pin: '1' } },
+      { from: { node: 'r1', pin: '2' }, to: { node: 'alarm1', pin: 'A' } },
+      { from: { node: 'alarm1', pin: 'K' }, to: { node: 'board', pin: 'GND' } },
+    ];
+    if (divider) {
+      components.push({ id: 'rdiv1', type: 'resistor', label: 'RDIV1', props: { resistance: 10000 } }, { id: 'rdiv2', type: 'resistor', label: 'RDIV2', props: { resistance: 20000 } });
+      connections.push(
+        { from: { node: 'current1', pin: 'OUT' }, to: { node: 'rdiv1', pin: '1' } },
+        { from: { node: 'rdiv1', pin: '2' }, to: { node: 'board', pin: current } },
+        { from: { node: 'board', pin: current }, to: { node: 'rdiv2', pin: '1' } },
+        { from: { node: 'rdiv2', pin: '2' }, to: { node: 'board', pin: 'GND' } },
+      );
+    } else {
+      connections.push({ from: { node: 'current1', pin: 'OUT' }, to: { node: 'board', pin: current } });
+    }
+    return {
+      description: this.description,
+      language,
+      boardId: board.id,
+      components,
+      connections,
+      files: {
+        'src/main.cpp': INFRA_MONITOR_CPP,
+        'include/thresholds.h': infraThresholdsHeader({ currentDividerRatio: divider ? 20000 / 30000 : 1, boardName: board.name }),
+      },
+      template: this.id,
+      tags: this.tags,
+    };
+  },
+};
+
 const empty: ProjectTemplate = {
   id: 'empty',
   name: 'Empty Project',
@@ -306,7 +387,7 @@ const empty: ProjectTemplate = {
   },
 };
 
-export const TEMPLATES: ProjectTemplate[] = [empty, blink, buttonLed, potDimmer, plantMonitor];
+export const TEMPLATES: ProjectTemplate[] = [empty, blink, buttonLed, potDimmer, plantMonitor, infraMonitor];
 
 export function getTemplate(id: string): ProjectTemplate {
   const t = TEMPLATES.find((x) => x.id === id);

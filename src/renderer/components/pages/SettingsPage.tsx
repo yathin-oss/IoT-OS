@@ -1,3 +1,5 @@
+import type { ThemePreference } from '../../../core/ipc/contract';
+import { setThemePreference } from '../../theme';
 import { useState } from 'react';
 import { AI_PROVIDER_IDS, PROVIDER_LABELS, type AIProviderId } from '../../../core/ai/types';
 import { call, errorMessage } from '../../api/client';
@@ -6,7 +8,7 @@ import { useAi, useApp } from '../../state/runtime';
 import { useUi } from '../../state/ui';
 import { ToolchainSection } from '../views/DevicesView';
 
-const TOOL_IDS = ['arduino-cli', 'esptool', 'mpremote', 'avrdude', 'mpy-cross', 'python3', 'git'];
+const TOOL_IDS = ['arduino-cli', 'esptool', 'mpremote', 'avrdude', 'mpy-cross', 'python3', 'git', 'wokwi-cli'];
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
@@ -146,6 +148,16 @@ export function SettingsPage() {
           </label>
         </Section>
 
+        <Section id="appearance" title="Appearance">
+          <div className="field" style={{ maxWidth: 260 }}>
+            <label htmlFor="theme-select">Theme</label>
+            <select id="theme-select" className="select" value={settings.appearance.theme} onChange={(e) => setThemePreference(e.target.value as ThemePreference)} data-testid="theme-select">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+              <option value="system">Follow system</option>
+            </select>
+          </div>
+        </Section>
         <Section id="editor" title="Editor">
           <div className="row">
             <span style={{ width: 140 }}>Font size</span>

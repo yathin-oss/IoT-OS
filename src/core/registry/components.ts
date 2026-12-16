@@ -123,7 +123,7 @@ export const COMPONENTS: ComponentDefinition[] = [
       micropython: { modules: ['dht', 'machine'] },
       symbols: [{ pin: 'DATA', suffix: 'PIN' }],
     },
-    sim: { model: 'none', notes: 'The DHT single-wire protocol is not emulated: firmware reads fail in simulation (as with a disconnected sensor).' },
+    sim: { model: 'dht', notes: 'The DHT single-wire protocol is emulated bit-for-bit on the ATmega328P firmware simulator (Uno/Nano); on circuit-only boards the readings are shown but no firmware runs.' },
     visual: { shape: 'module', width: 60, height: 70, color: '#2a7fbf' },
     electrical: true,
     references: ['https://www.mouser.com/datasheet/2/758/DHT11-Technical-Data-Sheet-Translated-Version-1143054.pdf'],
@@ -149,7 +149,7 @@ export const COMPONENTS: ComponentDefinition[] = [
       micropython: { modules: ['dht', 'machine'] },
       symbols: [{ pin: 'DATA', suffix: 'PIN' }],
     },
-    sim: { model: 'none', notes: 'The DHT single-wire protocol is not emulated: firmware reads fail in simulation (as with a disconnected sensor).' },
+    sim: { model: 'dht', notes: 'The DHT single-wire protocol is emulated bit-for-bit on the ATmega328P firmware simulator (Uno/Nano); on circuit-only boards the readings are shown but no firmware runs.' },
     visual: { shape: 'module', width: 60, height: 80, color: '#e8e8e8' },
     electrical: true,
     references: ['https://www.sparkfun.com/datasheets/Sensors/Temperature/DHT22.pdf'],
@@ -260,6 +260,54 @@ export const COMPONENTS: ComponentDefinition[] = [
     sim: { model: 'digital-sensor', stimulus: 'motion', outputPin: 'OUT' },
     visual: { shape: 'module', width: 70, height: 70, color: '#f0f0f0' },
     electrical: true,
+  },
+
+  {
+    type: 'water-leak-sensor',
+    name: 'Water Leak / Water Level Sensor Module',
+    category: 'sensor',
+    description:
+      'Exposed-trace water sensor module (S / + / −). The analog output rises as more of the traces are wet: near 0 V when dry, approaching the supply when submerged. Power it from the board logic rail (3.3 V on ESP32) so the output stays ADC-safe; the traces corrode if powered continuously.',
+    labelPrefix: 'leak',
+    pins: [
+      { id: 'VCC', label: '+', role: 'power', required: true },
+      GND,
+      { id: 'SIG', label: 'S', role: 'signal', requires: ['adc'], required: true, outputHigh: 'supply' },
+    ],
+    props: [{ key: 'wetness', label: 'Wetness (simulation)', type: 'number', default: 0, min: 0, max: 1, simulation: true }],
+    power: { minV: 3.0, maxV: 5.5, typicalMa: 20 },
+    firmware: { arduino: { libraries: [] }, micropython: { modules: ['machine'] }, symbols: [{ pin: 'SIG', suffix: 'PIN' }] },
+    sim: { model: 'analog-sensor', stimulus: 'wetness', outputRange: 'supply', outputPin: 'SIG', notes: 'Output is modelled as linear in wetness (0 = dry, 1 = submerged).' },
+    visual: { shape: 'module', width: 40, height: 100, color: '#b3261e' },
+    electrical: true,
+  },
+  {
+    type: 'acs712-current',
+    name: 'ACS712 Hall-Effect Current Sensor (5 A)',
+    category: 'sensor',
+    description:
+      'Isolated current sensor module (ACS712ELCTR-05B): OUT = VCC/2 at 0 A, 185 mV/A. Needs 5 V. The 20 A (100 mV/A) and 30 A (66 mV/A) variants share the pinout; set the sensitivity in firmware. On 3.3 V boards (ESP32) OUT must reach the ADC through a voltage divider (e.g. 10 kΩ series, 20 kΩ to GND). The load circuit (IP+/IP−) is isolated and not part of the logic circuit model.',
+    labelPrefix: 'current',
+    pins: [
+      { id: 'VCC', label: 'VCC', role: 'power', required: true },
+      { id: 'OUT', label: 'OUT', role: 'signal', requires: ['adc'], required: true, outputHigh: 'supply' },
+      GND,
+    ],
+    props: [
+      { key: 'current', label: 'Load current (simulation)', type: 'number', default: 0, unit: 'A', min: -5, max: 5, simulation: true },
+    ],
+    power: { minV: 4.5, maxV: 5.5, typicalMa: 10, peakMa: 13 },
+    firmware: { arduino: { libraries: [] }, micropython: { modules: ['machine'] }, symbols: [{ pin: 'OUT', suffix: 'PIN' }] },
+    sim: {
+      model: 'analog-sensor',
+      stimulus: 'current',
+      outputRange: [1.575, 3.425],
+      outputPin: 'OUT',
+      notes: 'DC model at a 5 V supply: −5 A → 1.575 V, 0 A → 2.5 V, +5 A → 3.425 V. AC waveforms are not simulated (the firmware RMS of a DC level equals its magnitude).',
+    },
+    visual: { shape: 'module', width: 60, height: 70, color: '#1d5e2f' },
+    electrical: true,
+    references: ['https://www.allegromicro.com/-/media/files/datasheets/acs712-datasheet.pdf'],
   },
 
   /* ------------------------------ displays ---------------------------- */

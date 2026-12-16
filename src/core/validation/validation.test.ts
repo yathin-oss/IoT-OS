@@ -73,6 +73,28 @@ describe('hardware validation', () => {
     expect(codes(validateHardware(hw('arduino-nano'), pot('A6')))).not.toContain('error:PIN_NO_ADC');
   });
 
+  it('checks the infrastructure sensors on the ESP32 DevKit V1 (ADC1/ADC2, input-only, dividers)', () => {
+    const leak = (pin: string) => circuit([['leak1', 'water-leak-sensor']], ['board.3V3-leak1.VCC', 'leak1.GND-board.GND', `leak1.SIG-board.${pin}`]);
+    expect(codes(validateHardware(hw('esp32-devkit-v1', true), leak('GPIO25')))).toContain('error:PIN_ADC2_WIFI');
+    expect(codes(validateHardware(hw('esp32-devkit-v1', true), leak('GPIO34')))).toEqual([]);
+    // A relay needs an output: GPIO34 is input-only.
+    const relay = circuit([['fan1', 'relay-module']], ['board.VIN-fan1.VCC', 'fan1.GND-board.GND', 'fan1.IN-board.GPIO34']);
+    expect(codes(validateHardware(hw('esp32-devkit-v1'), relay))).toContain('error:PIN_INPUT_ONLY');
+    // ACS712 at 5 V: direct into a 3.3 V ADC is an error, a 10k/20k divider is accepted, a weak divider is not.
+    const acs = (top: number | null, bottom = 20000) =>
+      circuit(
+        [['cur1', 'acs712-current'], ...(top ? ([['ra', 'resistor', { resistance: top }], ['rb', 'resistor', { resistance: bottom }]] as [string, string, Record<string, number>][]) : [])],
+        ['board.VIN-cur1.VCC', 'cur1.GND-board.GND', ...(top ? ['cur1.OUT-ra.1', 'ra.2-board.GPIO35', 'board.GPIO35-rb.1', 'rb.2-board.GND'] : ['cur1.OUT-board.GPIO35'])],
+      );
+    expect(codes(validateHardware(hw('esp32-devkit-v1'), acs(null)))).toContain('error:LOGIC_OVERVOLTAGE');
+    expect(codes(validateHardware(hw('esp32-devkit-v1'), acs(10000)))).toEqual([]);
+    expect(codes(validateHardware(hw('esp32-devkit-v1'), acs(1000, 1000)))).toEqual([]); // 2.5 V max
+    expect(codes(validateHardware(hw('esp32-devkit-v1'), acs(1000, 100000)))).toContain('error:LOGIC_OVERVOLTAGE');
+    // On a 5 V Uno no divider is needed.
+    const uno = circuit([['cur1', 'acs712-current']], ['board.5V-cur1.VCC', 'cur1.GND-board.GND', 'cur1.OUT-board.A1']);
+    expect(codes(validateHardware(hw('arduino-uno-r3'), uno))).toEqual([]);
+  });
+
   it('detects 5 V outputs into a 3.3 V board (HC-SR04 ECHO on ESP32)', () => {
     const c = circuit(
       [['sonar1', 'hc-sr04']],

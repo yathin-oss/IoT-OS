@@ -25,7 +25,10 @@ Start with **Home → Environment setup check** (or the command palette: *Enviro
 - **Not verified on physical hardware.** No board was connected and the Arduino toolchain could not be installed in the development environment (network restricted to the npm registry). Build/upload/library flows are implemented against arduino-cli's documented CLI/JSON and tested with a test double; run `npm run test:hw` with your board to verify.
 - **Electron shell not launched during development** (binary download blocked). The same UI and services were tested end to end through the browser host. Electron-specific code (preload bridge, safeStorage, dialogs, trash, CSP for `file://`) is untested.
 - Only macOS was available for testing; Linux (sysfs) and Windows (PnP) USB adapters are implemented but untested.
-- Firmware simulation only for ATmega328P (Uno, Nano). DHT, HC-SR04 and I2C/SPI devices are not emulated.
+- Firmware simulation only for ATmega328P (Uno, Nano); ESP32 firmware runs via Wokwi (generated files + `wokwi-cli`), which was **not exercised against the live Wokwi service** during development (no token). HC-SR04 and I2C/SPI devices are not emulated; DHT11/DHT22 are.
+- Monitoring: one device/source at a time over the serial stream; no MQTT/HTTP/cloud transport. Runtime threshold changes are not persisted on the device (edit `include/thresholds.h`). Actuator "confirmed" means the firmware switched its output, not that the load physically moved.
+- The ACS712 is modelled as a DC source in simulation; power is estimated as I<sub>RMS</sub> × configured mains voltage (no voltage sensing, no power factor).
+- On the ATmega328P, characters of serial commands can be lost while the DHT library has interrupts disabled; the Monitor sends one command at a time and shows timeouts/NAKs.
 - MicroPython firmware installation (esptool / UF2) is documented but not automated; deploying `.py` files and mip packages is automated.
 - No language server: Monaco provides syntax highlighting, find/replace and IoT-OS diagnostics, not C++/Python IntelliSense.
 - No PlatformIO or PyPI providers yet; no Git UI beyond `git init` on project creation.

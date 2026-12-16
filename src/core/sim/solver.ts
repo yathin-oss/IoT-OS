@@ -161,6 +161,36 @@ export function solveCircuit(input: SolverInput): SolverOutput {
     }
   }
 
+  // 4a. Resistive dividers: an undriven net tied through two or more resistors to
+  // strongly driven nets settles at the conductance-weighted average (Millman).
+  {
+    const terms = new Map<string, { g: number; gv: number; n: number; duty: number | null }>();
+    for (const [id, def] of graph.defs) {
+      if (def.sim.model !== 'resistor') continue;
+      const a = groupOf(id, def.pins[0]!.id);
+      const b = groupOf(id, def.pins[1]!.id);
+      if (!a || !b || a === b) continue;
+      const ohms = Math.max(1, num(input.props(id)['resistance'], 220));
+      for (const [here, there] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        if (resolve(here).driven !== 'floating') continue;
+        const far = resolve(there);
+        if (far.driven !== 'strong' || far.volts === null) continue;
+        const t = terms.get(here) ?? { g: 0, gv: 0, n: 0, duty: null };
+        t.g += 1 / ohms;
+        t.gv += far.volts / ohms;
+        t.n += 1;
+        t.duty = t.duty ?? far.duty;
+        terms.set(here, t);
+      }
+    }
+    for (const [g, t] of terms) {
+      if (t.n >= 2) addDrive(g, { volts: t.gv / t.g, duty: null, strength: 'weak', source: 'resistive divider' });
+    }
+  }
+
   // 4. Weak propagation through series resistors into undriven nets.
   for (let iter = 0; iter < 8; iter++) {
     let changed = false;
@@ -244,6 +274,10 @@ export function solveCircuit(input: SolverInput): SolverOutput {
       case 'analog-sensor': {
         const out = def.sim.outputPin ? pinState(def.sim.outputPin).volts : null;
         components[id] = { kind: 'analog', volts: out ?? 0 };
+        break;
+      }
+      case 'dht': {
+        components[id] = { kind: 'dht', temperature: num(props['temperature'], 24), humidity: num(props['humidity'], 55), powered: supplyOf(id) !== null };
         break;
       }
       case 'digital-sensor': {

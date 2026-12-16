@@ -28,6 +28,7 @@ const SettingsSchema = z.object({
     .default({ defaultBaud: 115200, lineEnding: 'lf', timestamps: true, maxLines: 20000 }),
   simulator: z.object({ speed: z.number().min(0.1).max(4).default(1) }).default({ speed: 1 }),
   editor: z.object({ fontSize: z.number().int().min(9).max(28).default(13), wordWrap: z.boolean().default(false) }).default({ fontSize: 13, wordWrap: false }),
+  appearance: z.object({ theme: z.enum(['dark', 'light', 'system']).default('dark') }).default({ theme: 'dark' }),
 });
 type StoredSettings = z.infer<typeof SettingsSchema>;
 
@@ -35,6 +36,7 @@ export const SECRET_ENV: Record<string, string> = {
   'ai.anthropic': 'ANTHROPIC_API_KEY',
   'ai.openai': 'OPENAI_API_KEY',
   'ai.gemini': 'GEMINI_API_KEY',
+  'wokwi.token': 'WOKWI_CLI_TOKEN',
 };
 
 /** Persistent user settings (non-secret) + access to the secret store. */
@@ -88,6 +90,19 @@ export class SettingsService {
     return this.secrets.get(`ai.${provider}`);
   }
 
+  /** Wokwi CI token (passed only to wokwi-cli, never to other tools). */
+  wokwiToken(): string | null {
+    return this.secrets.get('wokwi.token');
+  }
+
+  setWokwiToken(token: string | null): PublicSettings {
+    const trimmed = token?.trim() || null;
+    if (trimmed && (trimmed.length < 10 || /\s/.test(trimmed))) throw new IotosError('INVALID_ARGUMENT', 'That does not look like a Wokwi CLI token');
+    this.secrets.set('wokwi.token', trimmed);
+    if (trimmed) this.onSecret?.(trimmed);
+    return this.public();
+  }
+
   toolPath(tool: string): string | null {
     return this.data.toolPaths[tool]?.trim() || null;
   }
@@ -102,7 +117,9 @@ export class SettingsService {
       serial: { ...this.data.serial },
       simulator: { ...this.data.simulator },
       editor: { ...this.data.editor },
+      appearance: { ...this.data.appearance },
       secretStorage: this.secrets.kind,
+      wokwi: { hasToken: this.wokwiToken() !== null },
     };
   }
 
@@ -120,6 +137,7 @@ export class SettingsService {
       serial: { ...this.data.serial, ...(u.serial ?? {}) },
       simulator: { ...this.data.simulator, ...(u.simulator ?? {}) },
       editor: { ...this.data.editor, ...(u.editor ?? {}) },
+      appearance: { ...this.data.appearance, ...(u.appearance ?? {}) },
     };
     const parsed = SettingsSchema.safeParse(next);
     if (!parsed.success) {

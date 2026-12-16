@@ -4,6 +4,7 @@ import type { PropValue } from '../../../core/project/schema';
 import { getRegistry } from '../../../core/registry/registry';
 import { call, errorMessage } from '../../api/client';
 import { useCircuit } from '../../state/circuit';
+import { useMonitor } from '../../state/monitor';
 import { useUi } from '../../state/ui';
 import type { SimRequest, SimResponse } from './simWorker';
 
@@ -65,7 +66,10 @@ export const useSim = create<SimState>((set, get) => ({
     worker.onmessage = (e: MessageEvent<SimResponse>) => {
       const m = e.data;
       if (m.type === 'snapshot') set({ snapshot: m.snapshot, mode: m.snapshot.mode });
-      else if (m.type === 'serial') set((s) => ({ serial: (s.serial + m.text).slice(-20000) }));
+      else if (m.type === 'serial') {
+        set((s) => ({ serial: (s.serial + m.text).slice(-20000) }));
+        useMonitor.getState().ingestChunk('simulator', `In-app simulator (${board.mcu} firmware emulation)`, m.text);
+      }
       else if (m.type === 'error') {
         set({ error: m.message });
         useUi.getState().toast('error', `Simulator: ${m.message}`);
@@ -76,11 +80,13 @@ export const useSim = create<SimState>((set, get) => ({
     };
     set({ running: true, error: null, serial: '', snapshot: null, firmwareInfo, stimuli: {} });
     send({ type: 'start', circuit: history.present, hardware, ...(hex ? { hex } : {}), speed: get().speed });
+    useMonitor.getState().registerSimulatorSender(hex ? (text) => send({ type: 'serial', text }) : null);
   },
   stop() {
     send({ type: 'stop' });
     worker?.terminate();
     worker = null;
+    useMonitor.getState().registerSimulatorSender(null);
     set({ running: false, snapshot: null, mode: null });
   },
   setSpeed(speed) {

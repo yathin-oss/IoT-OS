@@ -1,3 +1,4 @@
+import { monacoTheme, useResolvedTheme } from '../../theme';
 import Editor, { type OnMount } from '@monaco-editor/react';
 import { Bot, Save } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -14,6 +15,7 @@ type Ed = Parameters<OnMount>[0];
 const SEVERITY = { info: monaco.MarkerSeverity.Info, warning: monaco.MarkerSeverity.Warning, error: monaco.MarkerSeverity.Error, blocking: monaco.MarkerSeverity.Error } as const;
 
 export function CodeEditor({ path }: { path: string }) {
+  const theme = useResolvedTheme();
   const file = useEditor((s) => s.files[path]);
   const { open, update, save, reload, setCursor } = useEditor();
   const reveal = useUi((s) => s.reveal);
@@ -91,7 +93,7 @@ export function CodeEditor({ path }: { path: string }) {
         <Editor
           path={path}
           language={languageFor(path)}
-          theme="iotos-dark"
+          theme={monacoTheme(theme)}
           value={file.content}
           onChange={(v) => update(path, v ?? '')}
           onMount={(ed) => {

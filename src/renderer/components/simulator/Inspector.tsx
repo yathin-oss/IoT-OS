@@ -42,7 +42,7 @@ function PropInput({ def, value, onChange, disabled }: { def: PropDefinition; va
   if (def.type === 'number' && def.min !== undefined && def.max !== undefined && def.simulation)
     return (
       <div className="row">
-        <input type="range" min={def.min} max={def.max} step={(def.max - def.min) / 100} value={Number(v)} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} style={{ flex: 1 }} />
+        <input type="range" aria-label={def.label} min={def.min} max={def.max} step={(def.max - def.min) / 100} value={Number(v)} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} style={{ flex: 1 }} />
         <span className="mono" style={{ width: 44, textAlign: 'right' }}>
           {Number(v).toFixed(def.max - def.min <= 2 ? 2 : 0)}
         </span>

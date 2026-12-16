@@ -350,15 +350,11 @@ export class BuildPipeline {
     });
   }
 
-  /** Intel HEX of the last successful AVR build, for the simulator. */
-  async firmwareHex(): Promise<{ hex: string; builtAt: string; stale: boolean } | null> {
+  /** The last successful build (in memory or persisted) and whether sources changed since. */
+  async lastSuccessful(): Promise<{ result: BuildResult; stale: boolean } | null> {
     const project = this.projects.require();
     const last = this.last ?? (await this.loadPersisted(project));
     if (!last || last.status !== 'succeeded') return null;
-    const art = last.artifacts.find((a) => a.kind === 'hex');
-    if (!art) return null;
-    const hex = await project.fs.readOrNull(art.path);
-    if (hex === null) return null;
     const builtAt = Date.parse(last.startedAt);
     let stale = false;
     for (const f of await project.fs.listFiles()) {
@@ -368,7 +364,19 @@ export class BuildPipeline {
         break;
       }
     }
-    return { hex, builtAt: last.startedAt, stale };
+    return { result: last, stale };
+  }
+
+  /** Intel HEX of the last successful AVR build, for the simulator. */
+  async firmwareHex(): Promise<{ hex: string; builtAt: string; stale: boolean } | null> {
+    const project = this.projects.require();
+    const ok = await this.lastSuccessful();
+    if (!ok) return null;
+    const art = ok.result.artifacts.find((a) => a.kind === 'hex');
+    if (!art) return null;
+    const hex = await project.fs.readOrNull(art.path);
+    if (hex === null) return null;
+    return { hex, builtAt: ok.result.startedAt, stale: ok.stale };
   }
 
   private async loadPersisted(project: OpenProject): Promise<BuildResult | null> {

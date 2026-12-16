@@ -64,7 +64,7 @@ export function SimulatorSideView() {
                   title={`${c.description}\nDrag onto the canvas or double-click to add.`}
                   data-testid={`palette-${c.type}`}
                 >
-                  <span style={{ width: 10, height: 10, borderRadius: 2, background: c.visual.color ?? (c.visual.shape === 'led' ? '#ff4d4d' : '#888'), flex: 'none' }} />
+                  <span style={{ width: 10, height: 10, borderRadius: 2, background: c.visual.color ?? (c.visual.shape === 'led' ? '#ff4d4d' : '#888'), border: '1px solid var(--border-strong)', flex: 'none' }} />
                   <span className="grow ellipsis">{c.name}</span>
                   {simSupport.get(c.type)?.supported === false && c.electrical && (
                     <span className="badge" title={simSupport.get(c.type)?.notes}>

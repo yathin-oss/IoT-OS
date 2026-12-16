@@ -3,6 +3,7 @@ import { buildProject } from '../project/factory';
 import { templateSpec } from '../templates/templates';
 import { validateHardware } from '../validation/engine';
 import { buildContext, estimateTokens } from './context';
+import { BASE_SYSTEM } from './prompts';
 import { extractJsonObject } from './json';
 import { analyze, editCode, planCircuit, planProject } from './tasks';
 import type { AICompletionRequest, AIProvider } from './types';
@@ -60,6 +61,18 @@ describe('context engine', () => {
 
   it('is deterministic', () => {
     expect(buildContext(ctxInput, 'chat')).toEqual(buildContext(ctxInput, 'chat'));
+  });
+
+  it('includes the monitoring summary for chat and serial debugging, and honours exclusion', () => {
+    const monitoring = 'Source: In-app simulator — SIMULATED (IoT-OS simulator)\nFirmware alerts (active): LEAK critical 60';
+    const chatCtx = buildContext({ ...ctxInput, monitoring }, 'chat');
+    expect(chatCtx.sections.find((x) => x.id === 'monitoring')?.included).toBe(true);
+    expect(chatCtx.text).toContain('### MONITORING');
+    expect(chatCtx.text).toContain('SIMULATED (IoT-OS simulator)');
+    expect(buildContext({ ...ctxInput, monitoring }, 'debug-serial').sections.map((x) => x.id)).toContain('monitoring');
+    expect(buildContext({ ...ctxInput, monitoring }, 'chat', 12000, undefined, ['monitoring']).text).not.toContain('MONITORING');
+    expect(buildContext(ctxInput, 'chat').sections.map((x) => x.id)).not.toContain('monitoring');
+    expect(BASE_SYSTEM).toMatch(/never present simulated values as physical measurements/);
   });
 });
 

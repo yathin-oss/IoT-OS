@@ -48,7 +48,13 @@ export function SimulatorPage() {
   const diagnostics = useMemo(() => (history && hardware ? validateHardware(hardware, history.present).diagnostics : []), [history, hardware]);
   const board = hardware ? getRegistry().getBoard(hardware.boardId) : undefined;
   const ids = selection.filter((s) => s !== BOARD_NODE && history?.present.components.some((c) => c.id === s));
-  useEffect(() => () => useSim.getState().stop(), []);
+  // Keep running while another tab (e.g. the Monitor) is shown; stop when the Simulator tab is closed.
+  useEffect(
+    () => () => {
+      if (!useUi.getState().tabs.some((t) => t.id === 'simulator')) useSim.getState().stop();
+    },
+    [],
+  );
   // Stop the simulation when the circuit is edited so it never shows stale behaviour.
   const present = history?.present;
   const startedWith = useRef(present);
@@ -161,7 +167,7 @@ export function SimulatorPage() {
         </button>
       </div>
       {sim.running && (
-        <div className="editor-banner" style={{ background: sim.mode === 'mcu' ? '#14243b' : '#3d3112', color: sim.mode === 'mcu' ? '#b9d6ff' : '#f3d98b', borderColor: 'var(--border)' }}>
+        <div className={`editor-banner${sim.mode === 'mcu' ? ' info' : ''}`} style={{ borderColor: 'var(--border)' }}>
           <span className="grow">
             {sim.mode === 'mcu' ? `Running firmware on emulated ${board.mcu}` : 'Circuit-level simulation (firmware not executed)'}
             {sim.firmwareInfo ? ` — ${sim.firmwareInfo}` : ''}

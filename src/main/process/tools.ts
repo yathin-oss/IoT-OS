@@ -7,7 +7,7 @@ import { delimiter, join } from 'node:path';
  * can be spawned — there is no generic "run a shell command" path, for the UI
  * or for the AI.
  */
-export type ToolId = 'arduino-cli' | 'esptool' | 'mpremote' | 'avrdude' | 'mpy-cross' | 'python3' | 'git' | 'system_profiler' | 'lsof' | 'powershell';
+export type ToolId = 'arduino-cli' | 'esptool' | 'mpremote' | 'avrdude' | 'mpy-cross' | 'python3' | 'git' | 'wokwi-cli' | 'system_profiler' | 'lsof' | 'powershell';
 
 export interface ToolSpec {
   id: ToolId;
@@ -81,6 +81,14 @@ export const TOOL_SPECS: Record<ToolId, ToolSpec> = {
     docsUrl: 'https://git-scm.com/downloads',
     install: 'Install Git from git-scm.com.',
   },
+  'wokwi-cli': {
+    id: 'wokwi-cli',
+    name: 'Wokwi CLI',
+    purpose: 'Runs ESP32 firmware in the Wokwi cloud simulator (needs a WOKWI_CLI_TOKEN) and streams its serial output.',
+    executables: ['wokwi-cli'],
+    docsUrl: 'https://docs.wokwi.com/wokwi-ci/cli-installation',
+    install: 'macOS/Linux: curl -L https://wokwi.com/ci/install.sh | sh · Windows: iwr https://wokwi.com/ci/install.ps1 -useb | iex',
+  },
   system_profiler: {
     id: 'system_profiler',
     name: 'system_profiler',
@@ -145,6 +153,7 @@ export function extraSearchDirs(platform: NodeJS.Platform = process.platform, ho
     if (appData) for (const v of safeReaddir(join(appData, 'Python'))) dirs.push(join(appData, 'Python', v, 'Scripts'));
   }
   dirs.push(join(home, '.platformio', 'penv', 'bin'));
+  dirs.push(join(home, '.wokwi', 'bin'));
   return dirs;
 }
 

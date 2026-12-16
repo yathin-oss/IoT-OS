@@ -7,6 +7,7 @@ import type { SizeReport } from '../parsers/compiler';
 import type { FlashFailureCode } from '../parsers/tools';
 import type { Circuit, Dependency, HardwareModel, ProjectManifest } from '../project/schema';
 import type { Proposal, Selection } from '../proposals/proposal';
+import type { WokwiPartMapping } from '../wokwi/export';
 import type { UsbChipFamily } from '../registry/usbChips';
 import type { Language } from '../registry/types';
 import type { LineEnding, SerialLine } from '../serial/lines';
@@ -304,7 +305,9 @@ export interface PublicSettings {
   serial: { defaultBaud: number; lineEnding: LineEnding; timestamps: boolean; maxLines: number };
   simulator: { speed: number };
   editor: { fontSize: number; wordWrap: boolean };
+  appearance: { theme: ThemePreference };
   secretStorage: 'os-keychain' | 'file';
+  wokwi: { hasToken: boolean };
 }
 
 export type SettingsUpdate = {
@@ -314,7 +317,11 @@ export type SettingsUpdate = {
   serial?: Partial<PublicSettings['serial']>;
   simulator?: Partial<PublicSettings['simulator']>;
   editor?: Partial<PublicSettings['editor']>;
+  appearance?: Partial<PublicSettings['appearance']>;
 };
+
+/** UI colour theme; 'system' follows the operating system setting. */
+export type ThemePreference = 'dark' | 'light' | 'system';
 
 export interface AiStatus {
   configured: boolean;
@@ -339,6 +346,19 @@ export interface ContextOptions {
   activeFile?: string;
   /** Unsaved editor content for the active file. */
   activeContent?: string;
+  /** Monitor summary (telemetry, thresholds, alerts, commands, actuator confirmations). */
+  monitoring?: string;
+}
+
+export interface WokwiStatus {
+  cli: { installed: boolean; path: string | null; install: string; docsUrl: string };
+  tokenConfigured: boolean;
+  board: { supported: boolean; reason: string | null };
+  firmware: { path: string; elf: string | null; builtAt: string; stale: boolean } | null;
+  files: { diagram: boolean; toml: boolean; scenario: boolean };
+  mapping: WokwiPartMapping[];
+  skippedWires: string[];
+  running: { processId: string; scenario: boolean; startedAt: string } | null;
 }
 
 export interface ProjectPlanPreview {
@@ -443,6 +463,12 @@ export interface ApiSpec {
   'ai.planProject': { args: { idea: string; boardId?: string; language?: Language }; result: ProjectPlanPreview };
   'ai.createProjectFromPlan': { args: { planId: string; parentDir?: string }; result: ProjectSnapshot };
   'ai.cancel': { args: void; result: void };
+
+  'settings.setWokwiToken': { args: { token: string | null }; result: PublicSettings };
+  'wokwi.status': { args: void; result: WokwiStatus };
+  'wokwi.generate': { args: void; result: Proposal | null };
+  'wokwi.run': { args: { scenario?: boolean; timeoutMs?: number }; result: { processId: string } };
+  'wokwi.stop': { args: void; result: void };
 
   'proposals.list': { args: void; result: Proposal[] };
   'proposals.get': { args: { id: string }; result: Proposal };
