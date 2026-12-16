@@ -10,19 +10,23 @@ An AI-native development environment for IoT firmware and hardware: code editor,
 |---|---|
 | Project system (create / open / save / rename / duplicate / delete-to-trash / pin / recent / templates) | Implemented, tested |
 | Versioned project format (`.iotos/project.json`, `hardware.json`, `circuit.json`) with migrations | Implemented, tested |
-| Board registry (ESP32 DevKit V1, ESP32-S3, ESP32-C3, Uno R3, Uno R4 Minima, Nano, Pico) and 21 components | Implemented, tested |
+| Board registry (ESP32 DevKit V1, ESP32-S3, ESP32-C3, Uno R3, Uno R4 Minima, Nano, Pico) and 23 components | Implemented, tested |
 | Deterministic hardware validation (pins, direction, ADC/PWM/bus capabilities, strapping/USB/flash pins, ADC2+Wi-Fi, voltage levels, supply ranges, shorts, I2C addresses, current budget) | Implemented, tested |
 | Circuit ↔ firmware pin sync (generated `config.h` / `config.py`, drift detection) | Implemented, tested |
 | Monaco editor (tabs, syntax highlighting, find/replace, diagnostics markers, save conflicts) | Implemented, E2E-tested |
+| Light / dark theme (Settings → Appearance: Dark, Light, Follow system; title-bar toggle; palette commands) — persisted, applied before first paint, Monaco follows | Implemented, E2E-tested |
 | Circuit editor (add/move/rotate/duplicate/delete, wire/unwire, edit pins & props, zoom/pan, undo/redo) | Implemented |
-| Simulator: ATmega328P (Uno/Nano) runs the compiled firmware (GPIO, PWM, timers, ADC, Serial); circuit-level simulation for all boards | Implemented, tested with real AVR machine code |
+| Simulator: ATmega328P (Uno/Nano) runs the compiled firmware (GPIO, PWM, timers, ADC, Serial, DHT11/22 protocol); circuit-level simulation for all boards | Implemented, tested with real AVR machine code and real compiled firmware |
+| **Infrastructure Monitor** (Theme 08): live telemetry, history, thresholds, detected conditions vs. firmware alerts vs. commands vs. confirmed actuator responses, sensor/stream health, timeline; real vs. simulated sources | Implemented, unit/integration/E2E-tested ([docs/MONITORING.md](docs/MONITORING.md)) |
+| **Smart Infrastructure Monitor** template (ESP32 / Uno): DHT22, water leak, ACS712 energy; fan, valve, buzzer automation in firmware | Firmware compiled for ESP32/S3/C3/Uno; Uno build runs in the emulator in tests; not run on physical hardware |
+| **Wokwi** workflow for ESP32: `diagram.json`/`wokwi.toml`/scenario generation, `wokwi-cli` runs streamed into the Monitor | Implemented; tested with a `wokwi-cli` test double, not against the live service ([docs/WOKWI.md](docs/WOKWI.md)) |
 | Build pipeline via Arduino CLI with parsed diagnostics → Problems | Implemented; tested against a test double (Arduino CLI was not installable in the development sandbox) |
 | Upload (arduino-cli upload, MicroPython deploy via mpremote) with pre-flight checks and confirmations | Implemented; tested against test doubles |
 | Device detection (VID/PID, board identification, hot-plug, busy/missing states) | Implemented; tested with serialport's MockBinding and a live macOS scan |
 | Driver diagnostics (CH34x / CP210x / FTDI / native USB; macOS, Linux, Windows adapters) | Implemented; macOS adapter verified live; never installs drivers itself |
 | Serial monitor (batching, filters, timestamps, ANSI, export, send, auto-reconnect) and plotter | Implemented, tested with MockBinding |
 | Library manager (Arduino Library Manager via arduino-cli, MicroPython mip) | Implemented; tested against a test double |
-| AI: provider abstraction (Anthropic, OpenAI, Gemini via official SDKs), context engine, chat, explain, edit-as-proposal, fix build, serial debugging, AI circuit changes, AI project builder with validation/repair loop | Implemented; tested with scripted providers and a local fake API |
+| AI: provider abstraction (Anthropic, OpenAI, Gemini via official SDKs), context engine, chat, explain, edit-as-proposal, fix build, serial debugging, AI circuit changes, AI project builder with validation/repair loop, monitoring context + actions (explain telemetry, thresholds, sensor diagnosis, automation debugging, monitoring firmware) | Implemented; tested with scripted providers and a local fake API |
 | Change proposals with per-hunk accept/reject and conflict detection | Implemented, tested |
 | Electron shell (sandboxed renderer, typed IPC) | Implemented and built; **not launched in development** (Electron binary download was blocked) |
 
@@ -50,11 +54,13 @@ Then open **Environment setup check** on the Home page: it lists exactly which t
 ```sh
 npm test                 # unit + integration (Vitest)
 npm run test:e2e         # builds, then drives the real UI with Playwright
+python3 -m unittest discover -s tools   # monitoring log analytics (stdlib only)
 IOTOS_HW_TESTS=1 IOTOS_HW_PORT=/dev/cu.usbserial-0001 IOTOS_HW_BOARD=esp32-devkit-v1 npm run test:hw   # real board
 ```
 
 ## Documentation
 
+- **[Theme 08 demo guide](docs/HACKATHON_THEME08.md)** · [Infrastructure monitoring](docs/MONITORING.md) · [Wokwi](docs/WOKWI.md)
 - [Architecture](docs/ARCHITECTURE.md) and [decision log](docs/DECISIONS.md)
 - [Development setup](docs/DEVELOPMENT.md)
 - [Project format](docs/PROJECT_FORMAT.md)
@@ -68,3 +74,4 @@ IOTOS_HW_TESTS=1 IOTOS_HW_PORT=/dev/cu.usbserial-0001 IOTOS_HW_BOARD=esp32-devki
 - [Troubleshooting & known limitations](docs/TROUBLESHOOTING.md)
 
   
+# IoT-OS_SolvEx-Hackathon
